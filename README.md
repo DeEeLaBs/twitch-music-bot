@@ -55,6 +55,10 @@ The [v1.10.0 Windows release](https://github.com/DeEeLaBs/twitch-music-bot/relea
 
 See the [Windows setup guide](docs/STANDALONE.md) for installation and data migration.
 
+#### Update notifications in upcoming Windows builds
+
+A newer Windows release build can check GitHub for updates in the background at startup. When a compatible stable release is available, the dialog shows both versions and offers to open the official download, view the release notes, or remind you at the next launch. Portable updates are downloaded and extracted manually. The published v1.10.0 download predates this feature.
+
 ### Run the current source (1.11.0)
 
 1. Clone the repository or download and extract the ZIP for the `main` branch.

@@ -519,6 +519,9 @@ export const useTranslations = (value: string) => {
   };
 };
 
+export const uiText = (de: string, en: string): string =>
+  typeof document !== 'undefined' && document.documentElement.lang === 'en' ? en : de;
+
 // Server messages are kept as stable diagnostics, then rendered in the selected UI language.
 // This also makes messages already present in state react immediately to a language switch.
 const backendEnglish: Array<[RegExp, string]> = [

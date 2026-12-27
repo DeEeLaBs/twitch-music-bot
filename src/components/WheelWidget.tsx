@@ -1,6 +1,7 @@
 import {useEffect,useState} from 'react';
+import { uiText } from '../translations.ts';
 import {wheelAngle,wheelProgress,type WheelSnapshot} from '../wheel.ts';
-const demo:WheelSnapshot={fields:[{id:'a',text:'Gewinn 1',color:'#9333ea'},{id:'b',text:'Gewinn 2',color:'#0891b2'},{id:'c',text:'Noch einmal',color:'#e87924'}],phase:'ready',operationId:'preview',winner:null,startedAt:0,duration:6000,serverNow:0,storageError:''};
+const demo=():WheelSnapshot=>({fields:[{id:'a',text:uiText('Gewinn 1','Prize 1'),color:'#9333ea'},{id:'b',text:uiText('Gewinn 2','Prize 2'),color:'#0891b2'},{id:'c',text:uiText('Noch einmal','Spin again'),color:'#e87924'}],phase:'ready',operationId:'preview',winner:null,startedAt:0,duration:6000,serverNow:0,storageError:''});
 export function WheelFace({state,now,reduced=false}:{state:WheelSnapshot;now:number;reduced?:boolean}){
  if(state.phase==='hidden')return null;
  const n=state.fields.length,step=360/n;
@@ -8,13 +9,13 @@ export function WheelFace({state,now,reduced=false}:{state:WheelSnapshot;now:num
  const angle=state.winner===null?0:wheelAngle(state.winner,n)*(reduced?1:1-Math.pow(1-progress,4));
  const result=state.winner!==null&&progress>=1;
  return <div className="wheel-face" data-phase={state.phase} data-operation={state.operationId}>
-  <svg viewBox="0 0 400 460" role="img" aria-label={result?`Ergebnis: ${state.fields[state.winner!].text}`:'Glücksrad'}>
+  <svg viewBox="0 0 400 460" role="img" aria-label={result?`${uiText('Ergebnis','Result')}: ${state.fields[state.winner!].text}`:uiText('Glücksrad','Prize Wheel')}>
    <g transform={`rotate(${angle} 200 205)`}>{state.fields.map((f,i)=>{
     const a=(i*step-90)*Math.PI/180,b=((i+1)*step-90)*Math.PI/180,m=((i+.5)*step-90)*Math.PI/180;
     return <g key={f.id}><path d={`M200 205 L${200+185*Math.cos(a)} ${205+185*Math.sin(a)} A185 185 0 ${step>180?1:0} 1 ${200+185*Math.cos(b)} ${205+185*Math.sin(b)} Z`} fill={f.color} stroke={result&&i===state.winner?'#fff':'#18181b'} strokeWidth={result&&i===state.winner?7:2}/><text x={200+115*Math.cos(m)} y={205+115*Math.sin(m)} transform={`rotate(${(i+.5)*step} ${200+115*Math.cos(m)} ${205+115*Math.sin(m)})`} textAnchor="middle" fill="white" stroke="#000" strokeWidth="3" paintOrder="stroke" fontSize={n>15?9:13} fontWeight="700">{f.text.length>18?f.text.slice(0,17)+'…':f.text}</text></g>;
    })}</g><circle cx="200" cy="205" r="20" fill="#18181b" stroke="#fff" strokeWidth="3"/><path d="M185 8 L215 8 L200 40 Z" fill="white" stroke="#18181b" strokeWidth="3"/>
   </svg>
-  <div className="wheel-result" role="status">{result?state.fields[state.winner!].text:state.phase==='spinning'?'Das Rad dreht sich …':'Bereit zum Drehen'}</div>
+  <div className="wheel-result" role="status">{result?state.fields[state.winner!].text:state.phase==='spinning'?uiText('Das Rad dreht sich …','Spinning …'):uiText('Bereit zum Drehen','Ready to spin')}</div>
  </div>;
 }
 export function WheelWidget({token,overlayId,preview}:{token:string;overlayId:string;preview:boolean}){

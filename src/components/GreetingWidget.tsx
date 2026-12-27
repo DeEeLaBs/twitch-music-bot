@@ -2,6 +2,7 @@ import { playGreetingSound } from '../greetingAudio.ts';
 import { useEffect, useRef, useState } from 'react';
 import { GreetingOutputGate, type GreetingDelivery } from '../greetingDelivery.ts';
 import type { GreetingEvent, GreetingProfile } from '../greetings.ts';
+import { uiText } from '../translations.ts';
 export function GreetingPlayback({profile,until,onDone,onError}:{profile:GreetingProfile;until:number;onDone:()=>void;onError?:()=>void}) {
  const callback=useRef(onDone);callback.current=onDone;const errorCallback=useRef(onError);errorCallback.current=onError;
  const failures=useRef({sound:!profile.soundEnabled,gif:!profile.gifEnabled});
@@ -10,7 +11,7 @@ export function GreetingPlayback({profile,until,onDone,onError}:{profile:Greetin
   if(!profile.soundEnabled)return;
   return playGreetingSound(profile.soundUrl,profile.volume,()=>{errorCallback.current?.();failures.current.sound=true;if(failures.current.gif)callback.current();});
  },[profile.soundEnabled,profile.soundUrl,profile.volume]);
- return profile.gifEnabled?<img src={profile.gifUrl} alt={`Begrüßung für ${profile.name}`} style={{width:'100%',height:'100%',objectFit:'contain'}} onError={()=>{errorCallback.current?.();failures.current.gif=true;if(failures.current.sound)callback.current();}}/>:null;
+ return profile.gifEnabled?<img src={profile.gifUrl} alt={uiText(`Begrüßung für ${profile.name}`, `Greeting for ${profile.name}`)} style={{width:'100%',height:'100%',objectFit:'contain'}} onError={()=>{errorCallback.current?.();failures.current.gif=true;if(failures.current.sound)callback.current();}}/>:null;
 }
 export function GreetingWidget({token,overlayId,preview}:{token:string;overlayId:string;preview:boolean}) {
  const [active,setActive]=useState<{event:GreetingEvent;until:number}|null>(null);
@@ -33,6 +34,6 @@ export function GreetingWidget({token,overlayId,preview}:{token:string;overlayId
   };
   void poll();return()=>{cancelled=true;controller.abort();clearTimeout(timer);};
  },[token,overlayId,preview]);
- if(preview)return <div className="greeting-placeholder">👋 Begrüßungen<br/><small>GIF · Sound · erste Nachricht</small></div>;
+ if(preview)return <div className="greeting-placeholder">👋 {uiText('Begrüßungen', 'Greetings')}<br/><small>{uiText('GIF · Sound · erste Nachricht', 'GIF · Sound · first message')}</small></div>;
  return active?<GreetingPlayback key={active.event.id} profile={active.event.profile} until={active.until} onDone={()=>{gate.current.finish(active.event.id);setActive(current=>current?.event.id===active.event.id?null:current);}}/>:null;
 }

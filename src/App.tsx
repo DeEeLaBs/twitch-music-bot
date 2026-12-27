@@ -11,7 +11,7 @@ import { BOT_QUOTES, getRandomQuoteIndex } from './quotes.ts';
 import { NowPlayingCard } from './components/NowPlayingCard.tsx';
 import { StreamPlaylistPanel } from './components/StreamPlaylistPanel.tsx';
 import { QueueList } from './components/QueueList.tsx';
-import { localizeBackendMessage, useTranslations } from './translations.ts';
+import {localizeBackendMessage, uiText, useTranslations} from './translations.ts';
 import { ChatSimulator } from './components/ChatSimulator.tsx';
 import { ObsPlayerDock } from './components/ObsPlayerDock.tsx';
 import { ObsOverlayPage } from './components/ObsOverlayPage.tsx';
@@ -208,7 +208,7 @@ const WebviewContainer = ({
       if (!url?.startsWith('https://open.spotify.com/')) return;
       if (httpResponseCode >= 200 && httpResponseCode < 400) retried = false;
       if (!(httpResponseCode >= 500 && httpResponseCode < 600)) return;
-      handleLoadFailure({ errorDescription: `Spotify ist vorübergehend nicht erreichbar (HTTP ${httpResponseCode}).` });
+      handleLoadFailure({ errorDescription: uiText(`Spotify ist vorübergehend nicht erreichbar (HTTP ${httpResponseCode}).`, `Spotify is temporarily unavailable (HTTP ${httpResponseCode}).`) });
       if (!retried) {
         retried = true;
         retryTimer = setTimeout(() => { if (!disposed && navigationFailed) wv.reloadIgnoringCache(); }, 3000);
@@ -221,7 +221,7 @@ const WebviewContainer = ({
       if (ipcEvent.channel === 'player-content-timeout') {
         if (documentFinished || navigationFailed) return;
         handleLoadFailure({
-          errorDescription: 'Die Player-Oberfläche antwortet nicht. Bitte den Player neu laden.'
+          errorDescription: uiText('Die Player-Oberfläche antwortet nicht. Bitte den Player neu laden.', 'The player interface is not responding. Please reload the player.')
         });
       }
       if (ipcEvent.channel === 'player-user-skip') {

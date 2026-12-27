@@ -6,6 +6,7 @@ import path from 'node:path';
 import type WebSocket from 'ws';
 import { BotService } from '../src/server/botService.ts';
 import { OverlayLibrary } from '../src/server/overlayLibrary.ts';
+import type { ServerToClientMessage } from '../src/types.ts';
 
 test('live overlay updates authenticate, stay scoped, survive failed delivery and clear deleted sources',t=>{
  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'overlay-live-'));t.after(()=>fs.rmSync(dir,{recursive:true,force:true}));
@@ -25,5 +26,23 @@ test('live overlay updates authenticate, stay scoped, survive failed delivery an
  assert.doesNotThrow(()=>service.publishOverlay(first.id));
  library.remove(first.id);service.publishOverlay(first.id);assert.equal(one.at(-1).data.options,null);assert.equal(two.length,1);
  service.subscribeOverlay(b,'wrong',second.id);service.publishOverlay(second.id);assert.equal(two.length,1);
+});
+
+test('dashboard broadcasts skip dedicated chat and overlay document sockets', () => {
+  const sent: string[] = [];
+  const socket = (name: string) => ({ readyState: 1, send: () => sent.push(name) });
+  const dashboard = socket('dashboard');
+  const widgets = socket('widgets');
+  const chat = socket('chat');
+  const overlay = socket('overlay');
+  const service = Object.assign(Object.create(BotService.prototype), {
+    clients: new Set([dashboard, widgets, chat, overlay]),
+    chatClients: new Set([chat]),
+    overlayClients: new Map([[overlay, 'main']]),
+  }) as { broadcast(message: ServerToClientMessage): void };
+
+  service.broadcast({ type: 'patch', data: {} });
+
+  assert.deepEqual(sent, ['dashboard', 'widgets']);
 });
 

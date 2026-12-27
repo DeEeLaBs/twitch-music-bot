@@ -6,8 +6,7 @@ import {BotError} from '../errors.ts';
 export function createWheelOutputRoutes(service?:WheelService){const router=Router();router.get('/wheel/output',(req,res)=>{
  const {token,overlayId}=req.query;
  if(typeof token!=='string'||!botService.overlayTokenMatches(token)||typeof overlayId!=='string')throw new BotError('NOT_FOUND','Glücksrad nicht verfügbar.',404);
- let valid=false;try{valid=!!botService.overlayLibrary.get(overlayId).options.scene?.widgets.some(w=>w.type==='wheel'&&w.visible);}catch{}
- if(!valid)throw new BotError('NOT_FOUND','Glücksrad-Widget nicht verfügbar.',404);
+ if(!botService.overlayLibrary.hasVisibleWidget(overlayId,'wheel'))throw new BotError('NOT_FOUND','Glücksrad-Widget nicht verfügbar.',404);
  res.json((service||getWheelService()).snapshot());
 });return router;}
 export function createWheelRoutes(injected?:WheelService){const router=Router();router.get('/wheel',(_req,res)=>res.json((injected||getWheelService()).snapshot()));

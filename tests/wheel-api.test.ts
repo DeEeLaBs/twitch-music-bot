@@ -12,7 +12,7 @@ test('wheel API preserves session protection and synchronizes authorized sources
  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'wheel-api-'));t.after(()=>fs.rmSync(dir,{recursive:true,force:true}));
  const wheel=new WheelService(path.join(dir,'wheel.json'));
  const token=botService.overlayTokenMatches;const library=Object.getOwnPropertyDescriptor(botService,'overlayLibrary');
- botService.overlayTokenMatches=value=>value==='test-token';Object.defineProperty(botService,'overlayLibrary',{configurable:true,value:{get:(id:string)=>{if(id!=='one'&&id!=='two')throw Error();return {options:{scene:{widgets:[{type:'wheel',visible:true}]}}};}}});
+ botService.overlayTokenMatches=value=>value==='test-token';Object.defineProperty(botService,'overlayLibrary',{configurable:true,value:{hasVisibleWidget:(id:string,type:string)=>type==='wheel'&&['one','two'].includes(id)}});
  t.after(()=>{botService.overlayTokenMatches=token;if(library)Object.defineProperty(botService,'overlayLibrary',library);else delete (botService as any).overlayLibrary;});
  const app=express();app.use(express.json());app.use('/api',createApiRouter({sessionToken:'test-session',appVersion:'test',overlayAssetsDir:dir,wheel}));app.use((error:any,_req:any,res:any,_next:any)=>{const p=errorPayload(error);res.status(p.status).json(p.body);});
  const server=app.listen(0,'127.0.0.1');await new Promise<void>(resolve=>server.once('listening',resolve));t.after(()=>server.close());const address=server.address() as {port:number};const base=`http://127.0.0.1:${address.port}/api/wheel`;

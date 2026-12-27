@@ -60,9 +60,9 @@ export const ACTIONS: ActionDefinition[] = [
     run: async (client: CommandClient) => {
       const snapshot = await client.post('/api/v1/games/read');
       if (!snapshot.ok) return fromResult(snapshot);
-      const round = (snapshot.data as { round?: { id?: unknown; phase?: unknown } }).round;
-      if (typeof round?.id !== 'string' || !['running', 'settling'].includes(String(round.phase))) return fail('Keine auswertbare Spielrunde aktiv.');
-      return fromResult(await client.post('/api/v1/games/control', { action: 'finish', roundId: round.id }));
+      const round = (snapshot.data as { round?: { id?: unknown; phase?: unknown; kind?: unknown; steps?: unknown } } | undefined)?.round;
+      if (typeof round?.id !== 'string' || !(['running', 'settling'].includes(String(round.phase)) || (round.kind === 'adventure' && round.phase === 'paused'))) return fail('Keine auswertbare Spielrunde aktiv.');
+      return fromResult(await client.post('/api/v1/games/control', { action: 'finish', roundId: round.id, step: round.steps }));
     }
   },
   ...(['streamstart', 'subathon'] as const).flatMap(profile => [

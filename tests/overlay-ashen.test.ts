@@ -10,6 +10,45 @@ const bundle=await build({entryPoints:['src/components/OverlayWidget.tsx'],bundl
 writeFileSync(fixture,bundle.outputFiles[0].text);
 const {OverlayWidget}=await import(fixture.href);
 unlinkSync(fixture);
+
+test('idle timeout resets on playback, keeps the last track until expiry and restores on resume', async t => {
+ t.mock.timers.enable({apis:['Date','setTimeout','setInterval'],now:10000});
+ const globals = globalThis as Record<string, unknown>;
+ const events = new EventTarget();
+ globals.IS_REACT_ACT_ENVIRONMENT = true;
+ globals.window = Object.assign(events,{location:{search:''},setInterval,clearInterval,setTimeout,clearTimeout});
+ const song = {id:'track',title:'Track',artist:'Artist',duration:100,albumArtUrl:'',requester:{username:'viewer',displayName:'Viewer',badge:'viewer'}};
+ const render = (isPlaying:boolean, currentSong: typeof song | null = song) => React.createElement(OverlayWidget,{
+  disableInternalWs:true,
+  options:mergeOverlayOptions({hideWhenIdle:true,idleHideSeconds:10}),
+  playback:{currentSong,isPlaying,progressSeconds:10,durationSeconds:100}
+ });
+ let root:ReactTestRenderer;
+ await act(()=>{root=create(render(true));});
+ const visible=()=>root.root.findAllByType('article').length===1;
+ try {
+  await act(()=>root.update(render(false)));
+  await act(()=>t.mock.timers.tick(9999));
+  assert.ok(visible());
+  await act(()=>root.update(render(true)));
+  await act(()=>t.mock.timers.tick(1));
+  assert.ok(visible());
+  await act(()=>root.update(render(false,null)));
+  await act(()=>t.mock.timers.tick(9999));
+  assert.ok(visible());
+  await act(()=>t.mock.timers.tick(1));
+  assert.ok(!visible());
+  await act(()=>root.update(render(true)));
+  assert.ok(visible());
+  await act(()=>root.update(render(false)));
+  await act(()=>t.mock.timers.tick(10000));
+  assert.ok(!visible());
+ } finally {
+  await act(()=>root.unmount());
+  delete globals.window;
+  delete globals.IS_REACT_ACT_ENVIRONMENT;
+ }
+});
 test('Ashen survives storage normalization and keeps other overlay themes independent',()=>{
  assert.equal(parseOverlayOptions(new URLSearchParams('theme=ashen')).theme,'ashen');
  assert.equal(parseOverlayOptions(new URLSearchParams('layout=ashen')).layout,'ashen');

@@ -5,12 +5,43 @@ import os from 'node:os';
 import path from 'node:path';
 import { OverlayLibrary } from '../src/server/overlayLibrary.ts';
 import { DEFAULT_OVERLAY_OPTIONS } from '../src/overlayOptions.ts';
+import { placeWidget, sceneFromLegacy, updateWidget, widgetId } from '../src/scene.ts';
 
 function setup(t: { after: (fn: () => void) => void }) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'overlay-library-'));
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
   return { dir, file: path.join(dir, 'overlays.json'), legacy: path.join(dir, 'overlay-config.json') };
 }
+test('website layers keep independent names and settings after reopening the library', t => {
+  const { file, legacy } = setup(t);
+  const library = new OverlayLibrary(file, legacy);
+  const first = library.legacyId;
+  const second = library.create('Website B').id;
+  const base = placeWidget(sceneFromLegacy(DEFAULT_OVERLAY_OPTIONS.chat), 'website');
+  const id = widgetId('website');
+  library.update(first, { ...DEFAULT_OVERLAY_OPTIONS, scene: updateWidget(base, id, {
+    variant: 'https://example.com/a', name: '  Stream-Status  ', websiteViewport: { width: 1920, height: 1080 }, websiteOpacity: 40,
+  }) });
+  library.update(second, { ...DEFAULT_OVERLAY_OPTIONS, scene: updateWidget(base, id, { variant: 'https://example.org/b', visible: false }) });
+  const reopened = new OverlayLibrary(file, legacy);
+  const website = (overlayId: string) => reopened.get(overlayId).options.scene?.widgets.find(widget => widget.type === 'website');
+  assert.equal(website(first)?.variant, 'https://example.com/a');
+  assert.equal(website(first)?.name, 'Stream-Status');
+  assert.deepEqual(website(first)?.websiteViewport, { width: 1920, height: 1080 });
+  assert.equal(website(first)?.websiteOpacity, 40);
+  assert.equal(website(second)?.variant, 'https://example.org/b');
+  assert.equal(website(second)?.name, undefined);
+  assert.equal(website(second)?.websiteViewport, undefined);
+  assert.equal(website(second)?.websiteOpacity, 100);
+  assert.equal(website(second)?.visible, false);
+  const invalid = { ...base, widgets: base.widgets.map(widget => widget.id === id ? { ...widget, variant: 'https://127.0.0.1/test' } : widget) };
+  reopened.update(second, { ...DEFAULT_OVERLAY_OPTIONS, scene: invalid });
+  assert.equal(website(second)?.variant, '');
+  const saved = reopened.get(first).options;
+  reopened.update(first, { ...saved, scene: updateWidget(saved.scene!, id, { name: '  ' }) });
+  assert.equal(website(first)?.name, undefined);
+  assert.equal(website(first)?.variant, 'https://example.com/a');
+});
 test('legacy design is migrated once without changing the source or losing options', t => {
   const w = setup(t);
   const original = { ...DEFAULT_OVERLAY_OPTIONS, customCss: '.test { color: red; }', accent: '#123456' };

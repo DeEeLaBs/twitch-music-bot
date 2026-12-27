@@ -17,6 +17,14 @@ import {
   alignmentGuides
 } from '../src/scene.ts';
 
+test('older overlays drop the removed controller widget and preserve other layers', () => {
+  const scene = sceneFromLegacy(DEFAULT_CHAT_OPTIONS);
+  assert.deepEqual(normalizeScene({
+    ...scene,
+    widgets: [{ type: 'controller', id: 'w_controller', variant: 'dualsense' }, ...scene.widgets]
+  }), normalizeScene(scene));
+});
+
 test('fitScale keeps one uniform factor and letterboxes the longer side', () => {
   assert.equal(fitScale(960, 540, 1920, 1080), 0.5);
   assert.equal(fitScale(960, 800, 1920, 1080), 0.5);

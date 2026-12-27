@@ -1,9 +1,11 @@
 import type { OverlayChatOptions } from './overlayChat.ts';
+import { normalizeWebsiteOpacity, normalizeWebsiteUrl, normalizeWebsiteViewport, type WebsiteViewport } from './websiteUrl.ts';
 
 export const MAX_PLAYER_FONT_SIZE = 96;
+export const MAX_LAYER_NAME_LENGTH = 60;
 
 export const SCENE_VERSION = 1 as const;
-export const SCENE_WIDGET_TYPES = ['twitch-chat', 'music-player', 'alert', 'label', 'goal', 'leaderboard', 'countdown', 'games', 'wheel', 'greeting', 'text', 'image', 'video', 'fx'] as const;
+export const SCENE_WIDGET_TYPES = ['twitch-chat', 'music-player', 'alert', 'label', 'goal', 'leaderboard', 'countdown', 'games', 'wheel', 'greeting', 'text', 'image', 'video', 'website', 'fx'] as const;
 export type SceneWidgetType = typeof SCENE_WIDGET_TYPES[number];
 export type ResizeHandle = 'n' | 's' | 'e' | 'w' | 'ne' | 'nw' | 'se' | 'sw';
 
@@ -25,6 +27,9 @@ export interface SceneWidget {
   fontFamily: string;
   fadeMs: number;
   variant: string;
+  websiteViewport?: WebsiteViewport;
+  websiteOpacity?: number;
+  name?: string;
   /** False hides the layer on the overlay canvas. Missing means visible. */
   visible: boolean;
 }
@@ -58,6 +63,7 @@ const MIN_FRAME: Record<SceneWidgetType, { width: number; height: number }> = {
   text: { width: 120, height: 48 },
   image: { width: 80, height: 80 },
   video: { width: 120, height: 80 },
+  website: { width: 120, height: 80 },
   fx: { width: 160, height: 120 }
 };
 
@@ -75,6 +81,7 @@ const DEFAULT_FONT: Record<SceneWidgetType, number> = {
   text: 28,
   image: 14,
   video: 14,
+  website: 14,
   fx: 14
 };
 
@@ -92,6 +99,7 @@ const WIDGET_IDS: Record<SceneWidgetType, string> = {
   text: 'w_text',
   image: 'w_image',
   video: 'w_video',
+  website: 'w_website',
   fx: 'w_fx'
 };
 
@@ -158,6 +166,12 @@ function clampFrame(frame: SceneFrame, type: SceneWidgetType, design: { width: n
   return { x, y, width, height, z: clamp(round(frame.z), 1, 20, 1) };
 }
 
+function normalizeLayerName(value: unknown) {
+  return typeof value === 'string'
+    ? value.replace(/[\x00-\x1f\x7f]/g, ' ').trim().slice(0, MAX_LAYER_NAME_LENGTH).trim() || undefined
+    : undefined;
+}
+
 function widgetFromUnknown(value: unknown, design: { width: number; height: number }): SceneWidget | null {
   if (!value || typeof value !== 'object') return null;
   const raw = value as Partial<SceneWidget>;
@@ -178,7 +192,12 @@ function widgetFromUnknown(value: unknown, design: { width: number; height: numb
     fontSize: clamp(Number(raw.fontSize), 12, type === 'music-player' ? MAX_PLAYER_FONT_SIZE : 32, DEFAULT_FONT[type]),
     fontFamily: String(raw.fontFamily || '').slice(0, 120),
     fadeMs: clamp(round(Number(raw.fadeMs)), 0, 1000, type === 'music-player' ? 350 : 180),
-    variant: String(raw.variant || '').slice(0, 500),
+    variant: type === 'website' ? normalizeWebsiteUrl(raw.variant) : String(raw.variant || '').slice(0, 500),
+    ...(type === 'website' && {
+      websiteViewport: normalizeWebsiteViewport(raw.websiteViewport),
+      websiteOpacity: normalizeWebsiteOpacity(raw.websiteOpacity),
+      name: normalizeLayerName(raw.name),
+    }),
     visible: raw.visible !== false
   };
 }
@@ -461,6 +480,7 @@ export function defaultFrame(type: SceneWidgetType, design: { width: number; hei
     text: { width: 640, height: 140, x: (design.width - 640) / 2, y: (design.height - 140) / 2 },
     image: { width: 320, height: 180, x: design.width - 368, y: 48 },
     video: { width: 480, height: 270, x: design.width - 528, y: 260 },
+    website: { width: 480, height: 270, x: 48, y: 48 },
     fx: { width: 480, height: 320, x: (design.width - 480) / 2, y: (design.height - 320) / 2 }
   };
   const size = sizes[type];
@@ -496,7 +516,12 @@ export function updateWidget(scene: OverlayScene, id: string, patch: Partial<Sce
       const next = { ...widget, ...patch, id: widget.id, type: widget.type };
       next.frame = clampFrame(next.frame, next.type, scene.design);
       next.css = String(next.css || '').slice(0, 2000);
-      next.variant = String(next.variant || '').slice(0, 500);
+      next.variant = next.type === 'website' ? normalizeWebsiteUrl(next.variant) : String(next.variant || '').slice(0, 500);
+      if (next.type === 'website') {
+        next.websiteViewport = normalizeWebsiteViewport(next.websiteViewport);
+        next.websiteOpacity = normalizeWebsiteOpacity(next.websiteOpacity);
+        next.name = normalizeLayerName(next.name);
+      }
       next.fontSize = clamp(round(next.fontSize), 12, widget.type === 'music-player' ? MAX_PLAYER_FONT_SIZE : 32, widget.fontSize);
       next.fontFamily = String(next.fontFamily || '').slice(0, 120);
       next.fadeMs = clamp(round(next.fadeMs), 0, 1000, widget.fadeMs);

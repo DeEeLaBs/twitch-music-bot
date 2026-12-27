@@ -3,7 +3,7 @@ import { apiFetch } from '../../apiClient.ts';
 import { ALERT_FONTS } from '../../alertBox.ts';
 import {
   ALERT_FONT_MAX_BYTES, cssFontFamily, fontExtensionFromName, mimeForFontExtension, normalizeAlertFonts,
-  type AlertFontAsset
+  MAX_SAVED_FONTS, type AlertFontAsset
 } from '../../alertFonts.ts';
 import { AlertFontFaces } from './AlertFontFaces.tsx';
 
@@ -23,12 +23,38 @@ export function AlertFontField({
   const rootRef = useRef<HTMLDivElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const library = normalizeAlertFonts(fonts);
+  const [sharedFonts, setSharedFonts] = useState<AlertFontAsset[]>([]);
+  useEffect(() => {
+    let active = true;
+    void apiFetch('/api/v1/overlay/fonts', { signal: AbortSignal.timeout(5000) })
+      .then(async response => {
+        if (!response.ok) return;
+        const body = await response.json() as { fonts?: unknown };
+        if (!active) return;
+        setSharedFonts(normalizeAlertFonts(body.fonts));
+      })
+      .catch(() => undefined);
+    return () => { active = false; };
+  }, [open]);
+  const available = [...new Map([...sharedFonts, ...library].map(font => [cssFontFamily(font.family), font])).values()];
+  const selectFont = (value: string, asset?: AlertFontAsset) => {
+    if (asset && !library.some(font => font.url === asset.url)) {
+      if (library.length >= MAX_SAVED_FONTS) {
+        setNote(ui('Dieses Design hat das Limit für gespeicherte Schriften erreicht.', 'This design has reached its saved font limit.'));
+        return;
+      }
+      onLibrary([...library, asset], value);
+    } else {
+      onFamily(value);
+    }
+    setOpen(false);
+  };
   const choices = [
-    ...ALERT_FONTS.map(font => ({ value: font.family, label: ui(font.de, font.en) })),
-    ...library.map(font => ({ value: cssFontFamily(font.family), label: font.family }))
+    ...ALERT_FONTS.map(font => ({ value: font.family, label: ui(font.de, font.en), asset: undefined })),
+    ...available.map(font => ({ value: cssFontFamily(font.family), label: font.family, asset: font }))
   ];
   const known = new Set(choices.map(choice => choice.value));
-  const listed = family && !known.has(family) ? [{ value: family, label: family }, ...choices] : choices;
+  const listed = family && !known.has(family) ? [{ value: family, label: family, asset: undefined }, ...choices] : choices;
   const selectedValue = family || 'Inter, sans-serif';
   const selected = listed.find(choice => choice.value === selectedValue) || listed[0];
 
@@ -84,10 +110,9 @@ export function AlertFontField({
         setNote(json.error || ui('Upload fehlgeschlagen.', 'Upload failed.'));
         return;
       }
-      const next = library.some(item => item.url === asset.url) ? library : [...library, asset].slice(0, 24);
-      onLibrary(next, cssFontFamily(asset.family));
-      setOpen(false);
+      setSharedFonts(current => [...current, asset]);
       setNote(ui('Schrift gespeichert. Sie steht überall zur Verfügung, wo Text bearbeitet wird.', 'Font saved. It is available everywhere text is edited.'));
+      selectFont(cssFontFamily(asset.family), asset);
     } catch {
       setNote(ui('Upload fehlgeschlagen.', 'Upload failed.'));
     }
@@ -109,7 +134,7 @@ export function AlertFontField({
       </button>
       {open && (
         <div id={menuId} className="suite-font-menu" role="listbox" aria-label={ui('Schrift', 'Font')}>
-          <AlertFontFaces fonts={library} />
+          <AlertFontFaces fonts={available} />
           {listed.map(choice => (
             <button
               key={choice.value}
@@ -117,10 +142,7 @@ export function AlertFontField({
               role="option"
               aria-selected={choice.value === selectedValue}
               style={{ fontFamily: choice.value }}
-              onClick={() => {
-                onFamily(choice.value);
-                setOpen(false);
-              }}
+              onClick={() => selectFont(choice.value, choice.asset)}
             >
               {choice.label}
             </button>

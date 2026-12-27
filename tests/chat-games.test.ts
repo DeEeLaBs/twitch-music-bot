@@ -79,10 +79,43 @@ test('content pack fills an existing library once and preserves edits and points
  assert.equal(updated.seconds,45);
  assert.equal(updated.quizzes.length,120);
  assert.equal(updated.words.length,25);
- assert.equal(updated.adventures.length,3);
+ assert.equal(updated.adventures.length,4);
  assert.equal(migrated.points('1'),20);
  migrated.configure({...updated,quizzes:updated.quizzes.slice(0,-1)});
  assert.equal(new GameService(file).snapshot().settings.quizzes.length,119);
+});
+test('Vesper migrates into a full library once and all endings play through chat votes',t=>{
+ const {file}=setup(t);
+ const template=DEFAULT_GAMES.adventures[0];
+ const adventures=Array.from({length:20},(_,i)=>({...template,id:`custom-${i}`,name:`Mein Abenteuer ${i}`}));
+ const settings={...DEFAULT_GAMES,seconds:45,adventures};
+ fs.writeFileSync(file,JSON.stringify({version:1,contentPack:1,quizCatalogVersion:1,settings,scores:[],activeId:null,completed:[]}));
+ const migrated=new GameService(file);
+ assert.deepEqual(migrated.snapshot().settings.adventures.slice(0,20),adventures);
+ assert.equal(migrated.snapshot().settings.seconds,45);
+ const catalog=new GameService(file).snapshot().settings.adventures;
+ assert.equal(catalog.length,21);
+ const story=catalog.find(a=>a.name==='Mitternacht im Club Vesper')!;
+ assert.equal(story.scenes.length,7);
+ const scenes=new Map(story.scenes.map(s=>[s.id,s]));
+ const endings=new Set<string>();
+ for(const [first,branch] of scenes.get(story.entry)!.choices.entries()){
+  for(const [second,choice] of scenes.get(branch.next)!.choices.entries()){
+   const service=new GameService(file);
+   const round=service.start('adventure',service.snapshot().startToken,story.id).round!;
+   assert.equal(round.prompt,scenes.get(story.entry)!.text);
+   service.answer(user(),String(first+1));
+   assert.equal(service.finish(round.id).round?.prompt,scenes.get(branch.next)!.text);
+   service.answer(user('2'),String(second+1));
+   const result=service.finish(round.id).round!;
+   assert.equal(result.phase,'result');
+   assert.ok(result.result.includes(scenes.get(choice.next)!.text));
+   endings.add(choice.next);
+  }
+ }
+ assert.deepEqual(endings,new Set(['public','deal','secret']));
+ migrated.configure({...migrated.snapshot().settings,adventures});
+ assert.equal(new GameService(file).snapshot().settings.adventures.length,20);
 });
 test('quiz hides secrets, takes first answer and awards once across retry and restart',t=>{
  const w=setup(t);const s=w.service;const token=s.snapshot().startToken;const a=s.start('quiz',token);assert.equal(s.start('quiz',token).round?.id,a.round?.id);assert.throws(()=>start(s,'word'));

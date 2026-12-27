@@ -1,4 +1,5 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { chatMotionDuration } from '../overlayChat.ts';
 import { Award, Disc3, Music, Radio, Sparkles } from 'lucide-react';
 import type { PlaybackState } from '../types.ts';
 import { playbackIdentity } from '../playbackIdentity.ts';
@@ -16,6 +17,7 @@ interface OverlayWidgetProps {
   onPositionChange?: (element: OverlayElementId, position: OverlayPosition) => void;
   disableInternalWs?: boolean;
   fitFrame?: boolean;
+  previewExit?: boolean;
 }
 const themeClasses: Record<OverlayTheme, string> = { glass:'text-white backdrop-blur-xl', neon:'text-fuchsia-50', minimal:'text-white', light:'text-neutral-950', ocean:'text-cyan-50', sunset:'text-orange-50', twitch:'text-white', ashen:'text-stone-100', mono:'text-black' };
 const themeSurface: Record<OverlayTheme, { rgb:string; border:string; text:string }> = {
@@ -66,7 +68,7 @@ const Draggable: React.FC<{ id:OverlayElementId; position:OverlayPosition; enabl
   );
 };
 
-export const OverlayWidget: React.FC<OverlayWidgetProps> = ({ playback: propPlayback, options, language='de', editorMode=false, inStudio=false, disableInternalWs=false, fitFrame=false, onPositionChange }) => {
+export const OverlayWidget: React.FC<OverlayWidgetProps> = ({ playback: propPlayback, options, language='de', editorMode=false, inStudio=false, disableInternalWs=false, fitFrame=false, previewExit=false, onPositionChange }) => {
   const [liveOptions, setLiveOptions] = useState<OverlayOptions | null>(null);
   const urlParams = typeof window !== 'undefined' ? new URLSearchParams(window.location.search) : null;
   const isSyncDisabled = urlParams?.get('sync') === '0';
@@ -198,7 +200,57 @@ export const OverlayWidget: React.FC<OverlayWidgetProps> = ({ playback: propPlay
       try{ws?.close();}catch{}
     };
   },[editorMode,propPlayback,disableInternalWs]);
-  const song=localPlayback?.currentSong; const isPlaying=localPlayback?.isPlaying??false; const rawProgress=localPlayback?.progressSeconds??0; const duration=Math.max(0, localPlayback?.durationSeconds||song?.duration||0); const songKey=playbackIdentity(song); const lastSongKeyRef=useRef(songKey); const songChangedAtRef=useRef(0); const [smoothProgress,setSmoothProgress]=useState(rawProgress);
+  const lastVisible = useRef<PlaybackState | null>(null);
+  const [leaving, setLeaving] = useState<PlaybackState | null>(null);
+  const idleSince = useRef<number | null>(null);
+  const [idleExpired, setIdleExpired] = useState(false);
+  const [idleExitDone, setIdleExitDone] = useState(false);
+  const [previewingExit, setPreviewingExit] = useState(previewExit);
+  const reducedMotion = typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+  const exitDuration = reducedMotion ? 0 : chatMotionDuration('ember', settings.chat.fadeMs, 'out');
+  const allowExit = settings.animation === 'ember' && exitDuration > 0;
+  const idle = settings.hideWhenIdle && !localPlayback?.isPlaying && localPlayback?.status !== 'loading';
+  useLayoutEffect(() => {
+    if (localPlayback?.currentSong) {
+      lastVisible.current = localPlayback;
+      setLeaving(null);
+    } else {
+      if (settings.hideWhenIdle && lastVisible.current) {
+        setLeaving({ ...lastVisible.current, isPlaying: false });
+      } else if (!settings.hideWhenIdle) {
+        setLeaving(null);
+      }
+      lastVisible.current = null;
+    }
+  }, [localPlayback, settings.hideWhenIdle]);
+  useLayoutEffect(() => {
+    if (!idle) {
+      idleSince.current = null;
+      setIdleExpired(false);
+      setIdleExitDone(false);
+      return;
+    }
+    idleSince.current ??= Date.now();
+    const remaining = settings.idleHideSeconds * 1000 - (Date.now() - idleSince.current);
+    setIdleExpired(remaining <= 0);
+    if (remaining <= 0) return;
+    setIdleExitDone(false);
+    const timer = window.setTimeout(() => setIdleExpired(true), remaining);
+    return () => window.clearTimeout(timer);
+  }, [idle, settings.idleHideSeconds]);
+  const displayedPlayback = localPlayback?.currentSong ? localPlayback : (settings.hideWhenIdle ? leaving : localPlayback);
+  const hiding = idle && idleExpired;
+  const exiting = allowExit && (previewingExit || (hiding && !idleExitDone && Boolean(displayedPlayback?.currentSong)));
+  useEffect(() => {
+    if (!exiting) return;
+    const timer = window.setTimeout(() => {
+      setLeaving(null);
+      if (hiding) setIdleExitDone(true);
+      setPreviewingExit(false);
+    }, exitDuration);
+    return () => window.clearTimeout(timer);
+  }, [exiting, exitDuration, hiding]);
+  const song=displayedPlayback?.currentSong; const isPlaying=displayedPlayback?.isPlaying??false; const rawProgress=displayedPlayback?.progressSeconds??0; const duration=Math.max(0, displayedPlayback?.durationSeconds||song?.duration||0); const songKey=playbackIdentity(song); const lastSongKeyRef=useRef(songKey); const songChangedAtRef=useRef(0); const [smoothProgress,setSmoothProgress]=useState(rawProgress);
   const [emberAnim, setEmberAnim] = useState<{ active: boolean; songKey: string }>({ active: false, songKey: '' });
   const [animTrigger, setAnimTrigger] = useState(0);
 
@@ -233,11 +285,12 @@ export const OverlayWidget: React.FC<OverlayWidgetProps> = ({ playback: propPlay
     }
     setSmoothProgress(p=>Math.abs(rawProgress-p)>3||rawProgress===0||rawProgress>p?rawProgress:p);
   },[rawProgress,songKey,isPlaying]);
-  useEffect(()=>{if(!isPlaying)return;const timer=window.setInterval(()=>setSmoothProgress(v=>duration>0?Math.min(duration,v+1):v),1000);return()=>clearInterval(timer);},[duration,isPlaying,songKey]);
+  useEffect(()=>{if(!isPlaying||exiting)return;const timer=window.setInterval(()=>setSmoothProgress(v=>duration>0?Math.min(duration,v+1):v),1000);return()=>clearInterval(timer);},[duration,isPlaying,songKey,exiting]);
   const clampedProgress=duration>0?Math.min(duration,smoothProgress):smoothProgress;
   const progress=duration>0?Math.min(100,Math.max(0,clampedProgress/duration*100)):0; const formatTime=(seconds:number)=>`${Math.floor(seconds/60)}:${String(Math.floor(seconds%60)).padStart(2,'0')}`;
   const surface=themeSurface[settings.theme]; const fontFamily=settings.fontFamily||(settings.theme==='ashen'&&settings.fontStyle==='modern'?'"Times New Roman", Georgia, serif':settings.fontStyle==='mono'?'ui-monospace, SFMono-Regular, Menlo, monospace':settings.fontStyle==='rounded'?'ui-rounded, Inter, system-ui, sans-serif':settings.fontStyle==='condensed'?'"Arial Narrow", "Roboto Condensed", Inter, sans-serif':'Inter, ui-sans-serif, system-ui, sans-serif');
   const sourceLabel=useMemo(()=>localPlayback?.currentSong?.id?.startsWith('nectar-')?(language==='de'?'Smartphone (NectarLink)':'Smartphone (NectarLink)'):localPlayback?.source==='autoplay_radio'?(language==='de'?'Autoplay-Radio':'Autoplay radio'):localPlayback?.source==='queue'?(language==='de'?'Warteschlange':'Queue'):(language==='de'?'Bereit':'Idle'),[language,localPlayback?.source]);
+  if (hiding && !exiting) return null;
   if(!song){if(settings.hideWhenIdle)return null;return <div className={`overlay-empty overlay-anim-${settings.animation}`} style={{transform:`scale(${settings.scale/100})`,transformOrigin:'center'}} role="status"><Disc3 className="h-5 w-5 animate-spin" aria-hidden="true"/><span>{t('overlayWaiting')}</span></div>;}
   const isRadio=song.requester?.username==='YouTube Music Radio'||song.requester?.displayName==='Autoplay Radio'; const isCoverCard=settings.layout==='coverCard'; const artworkEnabled=settings.showArtwork&&settings.layout!=='textOnly'&&!isCoverCard; const isLargeArtwork=['stacked','vertical','spotlight'].includes(settings.layout); const titleMarquee=settings.useMarquee&&song.title.length>34; const artistMarquee=settings.useMarquee&&song.artist.length>34; const free=settings.freePositioning;
   const inventoryLayout = settings.layout === 'ashen' && !free;
@@ -302,6 +355,7 @@ export const OverlayWidget: React.FC<OverlayWidgetProps> = ({ playback: propPlay
       {t('streamPlaylistAlert').replace('{title}', playlistAlert.title).replace('{artist}', playlistAlert.artist).replace('{user}', playlistAlert.addedBy)}
     </div>}
     {settings.customCss&&<style>{settings.customCss}</style>}
+    <div className={`player-fire-frame${exiting ? ' chat-fire-slot is-exiting' : ''}`} data-fit={fitFrame} style={exiting && !fitFrame ? { transform: `scale(${settings.scale/100})`, transformOrigin: (editorMode || inStudio) ? 'center' : 'top left' } : undefined}>
     <article
       key={settings.theme==='ashen' ? `ashen-${songKey}-${animTrigger}` : editorMode ? `editor-${animTrigger}` : (isCoverCard ? `coverCard-${songKey}-${animTrigger}` : `player-${animTrigger}`)}
       id="obs-now-playing-banner"
@@ -313,7 +367,7 @@ export const OverlayWidget: React.FC<OverlayWidgetProps> = ({ playback: propPlay
         borderStyle: settings.showBorder ? 'solid' : 'none',
         borderColor: inventoryLayout ? '#252219' : coverBorderColor,
         backgroundClip: 'padding-box',
-        transform: `scale(${settings.scale/100})`,
+        transform: exiting ? 'none' : `scale(${settings.scale/100})`,
         transformOrigin: (editorMode || inStudio) ? 'center' : 'top left',
         backgroundColor: isCoverCard ? '#09090b' : `rgba(${surface.rgb},${Math.max(.25,Math.min(1,settings.backgroundOpacity/100))})`,
         backgroundImage: bgImageStyle,
@@ -328,6 +382,7 @@ export const OverlayWidget: React.FC<OverlayWidgetProps> = ({ playback: propPlay
         ['--overlay-surface' as string]: isCoverCard ? '9,9,11' : surface.rgb,
         ['--overlay-text' as string]: isCoverCard ? '#ffffff' : surface.text,
         ['--overlay-progress' as string]: `${progress}%`,
+        ...(exiting ? { animation: `chat-ember-out ${exitDuration}ms linear both` } : {}),
         ['--artwork-scale' as string]: Math.max(.5, Math.min(2, Number.isFinite(settings.artworkScale) ? settings.artworkScale / 100 : 1)),
         ['--player-title-width' as string]: `${1800 / size.width}cqw`,
         ['--player-title-height' as string]: `${1800 / size.height}cqh`,
@@ -356,8 +411,10 @@ export const OverlayWidget: React.FC<OverlayWidgetProps> = ({ playback: propPlay
         {progressBar&&<Draggable id="progress" position={settings.positions.progress} enabled={editorMode} language={language} onChange={onPositionChange} className="overlay-free-progress">{progressBar}</Draggable>}
         {logo&&<Draggable id="logo" position={settings.positions.logo} enabled={editorMode} language={language} onChange={onPositionChange}>{logo}</Draggable>}
       </>:<div className="overlay-player-surface chat-message-surface">{artwork}{text}{logo}{!isCoverCard?progressBar:null}</div>}
-      {emberAnim.active && <span className="chat-embers player-embers" aria-hidden="true"><ChatFire direction="in" duration={850} seed={emberAnim.songKey} targetSelector=".chat-message-surface" /></span>}
+      {!exiting && emberAnim.active && <span className="chat-embers player-embers" aria-hidden="true"><ChatFire direction="in" duration={850} seed={emberAnim.songKey} targetSelector=".chat-message-surface" /></span>}
       {queuePopEnabled&&pop.current&&<QueuePopCard key={pop.current.key} item={pop.current} language={language} seconds={queuePopSeconds} design={queuePopDesign}/>}
     </article>
+    {exiting && <span className="chat-embers" aria-hidden="true"><ChatFire direction="out" duration={exitDuration} seed={songKey} targetSelector=".overlay-widget" /></span>}
+    </div>
   </>;
 };

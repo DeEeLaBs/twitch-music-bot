@@ -104,7 +104,10 @@ export function useStreamFeed(token: string, preview: boolean, durationFor?: (al
       return undefined;
     }
     const protocol = window.location.protocol === 'https:' ? 'wss' : 'ws';
-    const socket = new WebSocket(`${protocol}://${window.location.host}/ws`);
+    let socket: WebSocket | undefined;
+    let reconnect: number | undefined;
+    let stopped = false;
+    let retryDelay = 1000;
     let queue: StreamAlert[] = [];
     let showing: StreamAlert | null = null;
     let timer = 0;
@@ -131,25 +134,43 @@ export function useStreamFeed(token: string, preview: boolean, durationFor?: (al
       };
       step();
     };
-    socket.onopen = () => socket.send(JSON.stringify({ type: 'subscribe_widgets', token }));
-    socket.onmessage = event => {
-      const message = JSON.parse(String(event.data)) as { type?: string; data?: (StreamAlert | StreamStats) & { activeOverlay?: unknown } };
-      if ((message.type === 'state' || message.type === 'patch') && message.data?.activeOverlay) overlayRef.current?.(message.data.activeOverlay);
-      if (message.type === 'stats') setStats(message.data as StreamStats);
-      if (message.type === 'alert') {
-        const incoming = message.data as StreamAlert;
-        queue = pushAlert(queue, incoming);
-        if (showing && ALERT_PRIORITY[incoming.kind] > ALERT_PRIORITY[showing.kind]) {
-          window.clearTimeout(timer);
-          showing = null;
-          setAlert(null);
+    const connect = () => {
+      const connection = new WebSocket(`${protocol}://${window.location.host}/ws`);
+      socket = connection;
+      connection.onopen = () => {
+        if (stopped) return;
+        retryDelay = 1000;
+        connection.send(JSON.stringify({ type: 'subscribe_widgets', token }));
+      };
+      connection.onmessage = event => {
+        if (stopped) return;
+        const message = JSON.parse(String(event.data)) as { type?: string; data?: (StreamAlert | StreamStats) & { activeOverlay?: unknown } };
+        if ((message.type === 'state' || message.type === 'patch') && message.data?.activeOverlay) overlayRef.current?.(message.data.activeOverlay);
+        if (message.type === 'stats') setStats(message.data as StreamStats);
+        if (message.type === 'alert') {
+          const incoming = message.data as StreamAlert;
+          queue = pushAlert(queue, incoming);
+          if (showing && ALERT_PRIORITY[incoming.kind] > ALERT_PRIORITY[showing.kind]) {
+            window.clearTimeout(timer);
+            showing = null;
+            setAlert(null);
+          }
+          pump();
         }
-        pump();
-      }
+      };
+      connection.onerror = () => connection.close();
+      connection.onclose = () => {
+        if (stopped) return;
+        reconnect = window.setTimeout(connect, retryDelay);
+        retryDelay = Math.min(retryDelay * 2, 15_000);
+      };
     };
+    connect();
     return () => {
       window.clearTimeout(timer);
-      socket.close();
+      stopped = true;
+      window.clearTimeout(reconnect);
+      socket?.close();
     };
   }, [token, preview]);
 
@@ -403,12 +424,21 @@ export function LeaderboardWidget({ stats, variant }: { stats: StreamStats; vari
 
 export function CountdownWidget({ stats, playback, variant }: { stats: StreamStats; playback?: PlaybackState; variant: string }) {
   const [now, setNow] = useState(() => Date.now());
+  const timerEndsAt = stats.timerEndsAt;
   useEffect(() => {
-    const timer = window.setInterval(() => setNow(Date.now()), 250);
+    if (variant !== 'clock') return;
+    const started = Date.now();
+    setNow(started);
+    if (timerEndsAt <= started) return;
+    const timer = window.setInterval(() => {
+      const current = Date.now();
+      setNow(current);
+      if (current >= timerEndsAt) window.clearInterval(timer);
+    }, 250);
     return () => window.clearInterval(timer);
-  }, []);
+  }, [variant, timerEndsAt]);
   const remaining = variant === 'clock'
-    ? Math.max(0, Math.ceil((stats.timerEndsAt - now) / 1000))
+    ? Math.max(0, Math.ceil((timerEndsAt - now) / 1000))
     : Math.max(0, Math.ceil((playback?.durationSeconds || 0) - (playback?.progressSeconds || 0)));
   const minutes = Math.floor(remaining / 60);
   const seconds = remaining % 60;

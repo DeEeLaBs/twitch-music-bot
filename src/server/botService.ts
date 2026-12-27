@@ -379,6 +379,7 @@ export class BotService {
   private broadcast(payload: ServerToClientMessage) {
     const raw = JSON.stringify(payload);
     for (const client of this.clients) {
+      if (this.chatClients.has(client) || this.overlayClients.has(client)) continue;
       if (client.readyState === WebSocket.OPEN) {
         client.send(raw);
       }

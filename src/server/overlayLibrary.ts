@@ -4,6 +4,7 @@ import crypto from 'node:crypto';
 import { DEFAULT_OVERLAY_OPTIONS, mergeOverlayOptions, type OverlayOptions } from '../overlayOptions.ts';
 import { writeJson } from './atomicStore.ts';
 import { BotError } from './errors.ts';
+import type { SceneWidgetType } from '../scene.ts';
 
 export interface SavedOverlay { id: string; name: string; options: OverlayOptions }
 interface LibraryState { version: 1; legacyId: string; overlays: SavedOverlay[]; legacyOptions?: OverlayOptions }
@@ -80,8 +81,14 @@ export class OverlayLibrary {
   }
   get legacyId() { return this.state.legacyId; }
   list() { return this.state.overlays.map(({ id, name, options }) => ({ id, name, width: options.scene?.design.width ?? 1920, height: options.scene?.design.height ?? 1080, widgets: options.scene?.widgets.length ?? 1 })); }
+  private find(id: string) {
+    return validId(id) ? this.state.overlays.find(item => item.id === id) : undefined;
+  }
+  hasVisibleWidget(id: string, type: SceneWidgetType): boolean {
+    return this.find(id)?.options.scene?.widgets.some(widget => widget.type === type && widget.visible) ?? false;
+  }
   get(id: string): SavedOverlay {
-    const item = validId(id) && this.state.overlays.find(item => item.id === id);
+    const item = this.find(id);
     if (!item) throw new BotError('NOT_FOUND', 'Overlay nicht gefunden.', 404);
     return structuredClone(item);
   }

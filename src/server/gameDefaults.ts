@@ -51,6 +51,32 @@ const wordRows = [
   ['satellite', 'Satellit', 'Umläuft einen Planeten und kann Signale übertragen.'],
 ];
 
+const VESPER: GameSettings['adventures'][number] = {
+  id: 'vesper-noir', name: 'Mitternacht im Club Vesper', entry: 'start',
+  scenes: [
+    { id: 'start', text: 'Hafenstadt Grauhavn, fünf vor zwölf. Im Jazzclub Vesper fehlt das Kassenbuch. Sängerin Leni, Besitzer Oskar und Nera von der Kai-Crew erzählen drei verschiedene Geschichten.', choices: [
+      { text: 'Leni hinter der Bühne befragen', next: 'singer' },
+      { text: 'Oskar an der Bar zur Rede stellen', next: 'owner' },
+      { text: 'Nera am Seiteneingang anhören', next: 'crew' },
+    ] },
+    { id: 'singer', text: 'Leni hat das Buch im Klavier versteckt. Es beweist, dass Oskar dieselben Einnahmen zwei Crews versprochen hat. Auf der letzten Seite steht auch ihr Name.', choices: [
+      { text: 'Leni auf die Bühne begleiten', next: 'public' },
+      { text: 'Leni und Nera an einen Tisch holen', next: 'deal' },
+    ] },
+    { id: 'owner', text: 'Oskar behauptet, Nera habe das Buch genommen. Als ihr nachhakt, zeigt er eine Abschrift: Seinen ersten Verrat hat Lenis Bruder gedeckt.', choices: [
+      { text: 'Oskar vor dem Publikum konfrontieren', next: 'public' },
+      { text: 'Oskar zum Rücktritt bewegen', next: 'secret' },
+    ] },
+    { id: 'crew', text: 'Nera sagt, Oskar habe Leni die Schuld gegeben. Sie will eine Entschuldigung und einen fairen Anteil – den Club braucht sie als neutralen Treffpunkt.', choices: [
+      { text: 'Vor beiden Crews vermitteln', next: 'deal' },
+      { text: 'Nera um eine stille Übergabe bitten', next: 'secret' },
+    ] },
+    { id: 'public', text: 'Um zwölf erfährt der ganze Saal von Oskars doppeltem Spiel. Sein Ruf ist dahin. Leni singt das letzte Lied für einen Club mit ungewisser Zukunft.', choices: [] },
+    { id: 'deal', text: 'Die Crews einigen sich auf einen Anteil und ziehen ihre Forderungen zurück. Oskar entschuldigt sich vor beiden. Im Vesper gilt ab heute ein brüchiger Frieden.', choices: [] },
+    { id: 'secret', text: 'Oskar gibt den Schlüssel ab. Leni übernimmt den Club, die Kai-Crew lässt ihn in Ruhe. Was Lenis Bruder damals tat, bleibt hinter verschlossenen Türen.', choices: [] },
+  ],
+};
+
 export const DEFAULT_GAMES: GameSettings = {
   ...ORIGINAL_GAMES,
   quizzes: [...ORIGINAL_GAMES.quizzes, ...quizRows.map(([id, question, answers, correct]) => ({
@@ -95,8 +121,14 @@ export const DEFAULT_GAMES: GameSettings = {
         {id: 'book', text: 'Ihr findet die Geschichte der ersten Spielerin und ergänzt euren eigenen Namen auf der letzten Seite.', choices: []},
       ],
     },
+    VESPER,
   ],
 };
+
+export function addVesperAdventure(settings: GameSettings): GameSettings {
+  if (settings.adventures.some(adventure => adventure.id === VESPER.id)) return settings;
+  return { ...settings, adventures: [...settings.adventures, structuredClone(VESPER)] };
+}
 
 export function addGameContentPack(settings: GameSettings): GameSettings {
   function append<T extends {id: string}>(existing: T[], defaults: T[], limit: number): T[] {

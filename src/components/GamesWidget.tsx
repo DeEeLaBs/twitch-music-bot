@@ -33,7 +33,12 @@ export function GameDisplay({output,now}:{output:GameOutput;now:number}){
 }
 export function GamesWidget({token,overlayId,preview}:{token:string;overlayId:string;preview:boolean}){
  const [output,setOutput]=useState<GameOutput|null>(null),[offset,setOffset]=useState(0),[now,setNow]=useState(Date.now());
- useEffect(()=>{if(preview)return;let stopped=false;let timer:ReturnType<typeof setTimeout>;const abort=new AbortController();const poll=async()=>{const began=Date.now();try{const response=await fetch(`/api/v1/games/output?token=${encodeURIComponent(token)}&overlayId=${encodeURIComponent(overlayId)}`,{cache:'no-store',signal:AbortSignal.any([abort.signal,AbortSignal.timeout(3000)])});if(!response.ok)throw Error();const next:GameOutput=await response.json();if(!stopped){setOutput(next);setOffset(next.serverNow-(began+Date.now())/2);setNow(Date.now());}}catch{if(!stopped)setOutput(null);}if(!stopped)timer=setTimeout(poll,500);};void poll();return()=>{stopped=true;abort.abort();clearTimeout(timer);};},[preview,token,overlayId]);
- useEffect(()=>{if(preview)return;const timer=setInterval(()=>setNow(Date.now()),250);return()=>clearInterval(timer);},[preview]);
+ useEffect(()=>{if(preview||!token||!overlayId)return;let stopped=false;let timer:ReturnType<typeof setTimeout>;const abort=new AbortController();const poll=async()=>{const began=Date.now();let delay=2000;try{const response=await fetch(`/api/v1/games/output?token=${encodeURIComponent(token)}&overlayId=${encodeURIComponent(overlayId)}`,{cache:'no-store',signal:AbortSignal.any([abort.signal,AbortSignal.timeout(3000)])});if(!response.ok)throw Error();const next:GameOutput=await response.json();delay=next.round?500:1000;if(!stopped){setOutput(next);setOffset(next.serverNow-(began+Date.now())/2);setNow(Date.now());}}catch{if(!stopped)setOutput(null);}if(!stopped)timer=setTimeout(poll,delay);};void poll();return()=>{stopped=true;abort.abort();clearTimeout(timer);};},[preview,token,overlayId]);
+ const ticking = !preview && (output?.round?.phase === 'running' || output?.round?.phase === 'result');
+ useEffect(()=>{
+  if(!ticking)return;
+  const timer=setInterval(()=>setNow(Date.now()),250);
+  return()=>clearInterval(timer);
+ },[ticking]);
  return preview?<GamesPreview/>:output?<><GameDisplay output={output} now={now+offset}/><QuizAudio output={output}/></>:null;
 }

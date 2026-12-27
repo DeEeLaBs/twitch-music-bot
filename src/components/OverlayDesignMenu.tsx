@@ -39,7 +39,7 @@ interface OverlayDesignMenuProps {
   onRelease: () => void;
   onWidgetCss: (css: string, history: boolean) => void;
   onPreviewChatAnimation?: (direction:'in'|'out') => void;
-  onPreviewAnimation?: (kind: 'player' | 'popup') => void;
+  onPreviewAnimation?: (kind: 'player' | 'popup' | 'player-exit') => void;
 }
 
 export function OverlayDesignMenu(props: OverlayDesignMenuProps) {
@@ -131,6 +131,9 @@ export function OverlayDesignMenu(props: OverlayDesignMenuProps) {
                   <input type="checkbox" checked={Boolean(options[key])} onChange={event => set(key, event.target.checked as never)} />
                 </label>
               ))}
+              {options.hideWhenIdle && group.fields.some(([key]) => key === 'hideWhenIdle') && (
+                <Range label={ui('Ausblenden nach', 'Hide after')} min={0} max={10} value={options.idleHideSeconds} unit="s" onArm={onArm} onRelease={onRelease} onChange={value => set('idleHideSeconds', value, false)} />
+              )}
             </fieldset>
           ))}
         </div>
@@ -163,6 +166,7 @@ export function OverlayDesignMenu(props: OverlayDesignMenuProps) {
               {OVERLAY_ANIMATIONS.map(id => <option key={id} value={id}>{id === 'ember' ? ui('Glut & Asche', 'Ember & ash') : id}</option>)}
             </select>
           </Field>
+          {options.animation === 'ember' && <button type="button" onClick={() => props.onPreviewAnimation?.('player-exit')}>{ui('Ausblenden testen', 'Preview exit')}</button>}
           <Range label={ui('Ecken', 'Radius')} min={0} max={40} value={options.radius} onArm={onArm} onRelease={onRelease} onChange={value => set('radius', value, false)} />
           <Range label={ui('Deckkraft', 'Opacity')} min={25} max={100} value={options.backgroundOpacity} onArm={onArm} onRelease={onRelease} onChange={value => set('backgroundOpacity', value, false)} />
           <Range label={ui('Schatten', 'Shadow')} min={0} max={100} value={options.shadowStrength} onArm={onArm} onRelease={onRelease} onChange={value => set('shadowStrength', value, false)} />
@@ -374,11 +378,11 @@ function Field({ label, children }: { label: string; children: ReactNode }) {
   return <label className="canvas-field"><span>{label}</span>{children}</label>;
 }
 
-function Range({ label, min, max, value, onChange, onArm, onRelease }: { label: string; min: number; max: number; value: number; onChange: (value: number) => void; onArm: () => void; onRelease: () => void }) {
+function Range({ label, min, max, value, unit, onChange, onArm, onRelease }: { label: string; min: number; max: number; value: number; unit?: string; onChange: (value: number) => void; onArm: () => void; onRelease: () => void }) {
   return (
     <label className="canvas-field">
-      <span>{label} <output>{value}</output></span>
-      <input type="range" min={min} max={max} value={value} onPointerDown={onArm} onPointerUp={onRelease} onChange={event => onChange(Number(event.target.value))} />
+      <span>{label} <output>{value}{unit ? ` ${unit}` : ''}</output></span>
+      <input type="range" min={min} max={max} value={value} aria-valuetext={unit ? `${value} ${unit}` : undefined} onPointerDown={onArm} onPointerUp={onRelease} onChange={event => onChange(Number(event.target.value))} />
     </label>
   );
 }

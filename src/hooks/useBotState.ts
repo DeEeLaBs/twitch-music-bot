@@ -7,13 +7,14 @@ function isServerMessage(value: unknown): value is ServerToClientMessage {
   return type === 'playlist:track_added' || type === 'state' || type === 'patch' || type === 'queue_delta' || type === 'log' || type === 'overlay_update';
 }
 
-export function useBotState() {
+export function useBotState(enabled = true) {
   const [state, setState] = useState<AppState | null>(null);
   const [loading, setLoading] = useState(true);
   const [connectionLost, setConnectionLost] = useState(false);
   const [initialError, setInitialError] = useState<string | null>(null);
 
   useEffect(() => {
+    if (!enabled) return;
     let stopped = false;
     let timer: ReturnType<typeof setTimeout> | null = null;
     let ws: WebSocket | null = null;
@@ -78,7 +79,7 @@ export function useBotState() {
     };
     connect();
     return () => { stopped = true; controller.abort(); if (timer) clearTimeout(timer); ws?.close(); ws = null; };
-  }, []);
+  }, [enabled]);
 
   return { state, loading, connectionLost, initialError };
 }

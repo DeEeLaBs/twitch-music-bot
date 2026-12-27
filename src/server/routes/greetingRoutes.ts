@@ -14,9 +14,7 @@ export function createGreetingOutputRoutes(service?:GreetingService) {
  router.post('/greetings/output',(req,res)=>{
   const {token,overlayId,clientId}=req.body||{};
   if(typeof token!=='string'||!botService.overlayTokenMatches(token)||typeof overlayId!=='string'||typeof clientId!=='string'||!/^[a-zA-Z0-9-]{1,80}$/.test(clientId))throw new BotError('NOT_FOUND','Ausgabe nicht verfügbar.',404);
-  let available=false;
-  try {available=!!botService.overlayLibrary.get(overlayId).options.scene?.widgets.some(w=>w.type==='greeting'&&w.visible);}catch{}
-  if(!available)throw new BotError('NOT_FOUND','Begrüßungs-Widget in diesem Overlay nicht verfügbar.',404);
+  if(!botService.overlayLibrary.hasVisibleWidget(overlayId,'greeting'))throw new BotError('NOT_FOUND','Begrüßungs-Widget in diesem Overlay nicht verfügbar.',404);
   res.json((service||getGreetingService()).claim(overlayId,clientId,typeof req.body.doneId==='string'?req.body.doneId:undefined));
  });return router;
 }

@@ -21,13 +21,15 @@ export function GreetingWidget({token,overlayId,preview}:{token:string;overlayId
   const controller=new AbortController();
   const poll=async()=>{
    const started=Date.now();
+   let delay = 2000;
    try {
     const response=await fetch('/api/v1/greetings/output',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({token,overlayId,clientId:client.current,doneId:gate.current.doneId}),signal:AbortSignal.any([controller.signal,AbortSignal.timeout(3000)])});
     if(!response.ok)throw new Error('No output');
     const body=await response.json() as GreetingDelivery;
+    delay = body.event ? 500 : 1000;
     if(!cancelled)setActive(gate.current.receive(body,started));
    }catch{if(!cancelled){gate.current.interrupt();setActive(null);}}
-   if(!cancelled)timer=setTimeout(()=>void poll(),500);
+   if(!cancelled)timer=setTimeout(()=>void poll(),delay);
   };
   void poll();return()=>{cancelled=true;controller.abort();clearTimeout(timer);};
  },[token,overlayId,preview]);

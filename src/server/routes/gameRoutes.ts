@@ -6,8 +6,7 @@ import {validationError} from '../http.ts';
 export function createGameOutputRoutes(injected?:GameService){
  const router=Router();router.get('/games/output',(req,res)=>{
   const {token,overlayId}=req.query;if(typeof token!=='string'||!botService.overlayTokenMatches(token)||typeof overlayId!=='string')throw new BotError('NOT_FOUND','Spielausgabe nicht verfügbar.',404);
-  let valid=false;try{valid=!!botService.overlayLibrary.get(overlayId).options.scene?.widgets.some(w=>w.type==='games'&&w.visible);}catch{}
-  if(!valid)throw new BotError('NOT_FOUND','Chat-Spiele-Widget nicht verfügbar.',404);
+  if(!botService.overlayLibrary.hasVisibleWidget(overlayId,'games'))throw new BotError('NOT_FOUND','Chat-Spiele-Widget nicht verfügbar.',404);
   res.json((injected||getGameService()).output());
  });return router;
 }
@@ -17,6 +16,7 @@ export function createGameRoutes(injected?:GameService){
  router.post('/games/:action',(req,res)=>{try{
   const service=injected||getGameService();switch(req.params.action){
    case 'read':res.json(service.snapshot());break;
+   case 'status':res.json(service.status());break;
    case 'configure':res.json(service.configure(req.body?.settings));break;
    case 'start':res.json(service.start(req.body?.kind,req.body?.startToken,req.body?.contentId));break;
    case 'control':{

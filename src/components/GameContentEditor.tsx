@@ -1,5 +1,5 @@
 import {useRef,useState} from 'react';
-import type {GameSettings,GameKind} from '../chatGames.ts';
+import {MAX_ADVENTURES,type GameSettings,type GameKind} from '../chatGames.ts';
 const newId=()=>crypto.randomUUID();
 export function GameContentEditor({value,onChange,kind}:{value:GameSettings;kind?:GameKind;onChange:(settings:GameSettings)=>void}){
  const [search,setSearch]=useState('');
@@ -24,7 +24,7 @@ export function GameContentEditor({value,onChange,kind}:{value:GameSettings;kind
  </article>)}</details>
  <details hidden={!!kind&&kind!=='word'}><summary>Wörter & Hinweise <span>{s.words.length}/100</span></summary><p>Gemeinsam Buchstaben mit !play A oder das ganze Wort mit !play &lt;Wort&gt; raten. Acht Fehlversuche; Hinweise erscheinen ab drei übrigen Versuchen. Wer das Wort vollständig löst, erhält 10 Punkte. Umlaute und ß bleiben eigenständig.</p>
  {s.words.map((w,i)=><article className="game-content-card" key={w.id}><div className="game-card-heading"><strong>Wort {i+1}</strong><button disabled={s.words.length<=1} onClick={()=>patch({words:s.words.filter(x=>x.id!==w.id)})}>Wort entfernen</button></div><label>Lösungswort<input maxLength={60} value={w.word} onChange={e=>patch({words:s.words.map(x=>x.id===w.id?{...x,word:e.target.value}:x)})}/></label><label>Hinweis (optional)<input maxLength={160} value={w.hint} onChange={e=>patch({words:s.words.map(x=>x.id===w.id?{...x,hint:e.target.value}:x)})}/></label></article>)}<button disabled={s.words.length>=100} onClick={()=>patch({words:[...s.words,{id:newId(),word:'Neues Wort',hint:''}]})}>+ Wort</button></details>
- <details hidden={!!kind&&kind!=='adventure'}><summary>Abenteuer <span>{s.adventures.length}/20</span></summary><p>Jede Szene bietet bis zu vier Entscheidungen. Eine Szene ohne Auswahl ist ein Ende. Der Chat entscheidet gemeinsam; es gibt keine individuellen Punkte.</p>
+ <details hidden={!!kind&&kind!=='adventure'}><summary>Abenteuer <span>{s.adventures.length}/{MAX_ADVENTURES}</span></summary><p>Jede Szene bietet bis zu vier Entscheidungen. Eine Szene ohne Auswahl ist ein Ende. Der Chat entscheidet gemeinsam; es gibt keine individuellen Punkte.</p>
  {s.adventures.map(a=>{
  const update=(change:Partial<typeof a>)=>patch({adventures:s.adventures.map(x=>x.id===a.id?{...x,...change}:x)});
  const scenePatch=(id:string,change:Partial<typeof a.scenes[number]>)=>update({scenes:a.scenes.map(x=>x.id===id?{...x,...change}:x)});
@@ -32,6 +32,6 @@ export function GameContentEditor({value,onChange,kind}:{value:GameSettings;kind
  {a.scenes.map((scene,i)=><section className="game-scene-card" key={scene.id}><div className="game-card-heading"><strong>Szene {i+1}{!scene.choices.length?' · Ende':''}</strong><button disabled={a.scenes.length<=1} onClick={()=>update({scenes:a.scenes.filter(x=>x.id!==scene.id)})}>Szene entfernen</button></div><label>Szenentext<textarea maxLength={500} value={scene.text} onChange={e=>scenePatch(scene.id,{text:e.target.value})}/></label>
  {scene.choices.map((c,j)=><div className="game-choice-edit" key={j}><label>Option {j+1}<input maxLength={100} value={c.text} onChange={e=>scenePatch(scene.id,{choices:scene.choices.map((x,k)=>k===j?{...x,text:e.target.value}:x)})}/></label><label>Folgeszene<select value={c.next} onChange={e=>scenePatch(scene.id,{choices:scene.choices.map((x,k)=>k===j?{...x,next:e.target.value}:x)})}>{!a.scenes.some(x=>x.id===c.next)&&<option value={c.next}>Szene fehlt – bitte auswählen</option>}{a.scenes.map((next,k)=><option value={next.id} key={next.id}>Szene {k+1}: {next.text.slice(0,35)}</option>)}</select></label><button aria-label={`Option ${j+1} entfernen`} onClick={()=>scenePatch(scene.id,{choices:scene.choices.filter((_,k)=>k!==j)})}>×</button></div>)}<button disabled={scene.choices.length>=4} onClick={()=>scenePatch(scene.id,{choices:[...scene.choices,{text:'Neue Entscheidung',next:a.scenes.find(x=>x.id!==scene.id)?.id||scene.id}]})}>+ Entscheidung</button></section>)}
  <button disabled={a.scenes.length>=50} onClick={()=>update({scenes:[...a.scenes,{id:newId(),text:'Eine neue Szene.',choices:[]}]})}>+ Szene</button></article>;
- })}<button disabled={s.adventures.length>=20} onClick={()=>{const entry=newId();patch({adventures:[...s.adventures,{id:newId(),name:'Neues Abenteuer',entry,scenes:[{id:entry,text:'Hier endet euer erstes kleines Abenteuer.',choices:[]}]}]});}}>+ Abenteuer</button></details>
+ })}<button disabled={s.adventures.length>=MAX_ADVENTURES} onClick={()=>{const entry=newId();patch({adventures:[...s.adventures,{id:newId(),name:'Neues Abenteuer',entry,scenes:[{id:entry,text:'Hier endet euer erstes kleines Abenteuer.',choices:[]}]}]});}}>+ Abenteuer</button></details>
  </div>;
 }

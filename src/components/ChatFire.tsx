@@ -13,9 +13,10 @@ export function ChatFire({direction,duration,seed,targetSelector}:{direction:'in
   if(reduced?.matches)return;
   const ctx=canvas.getContext('2d');if(!ctx)return;
   const width=surface.offsetWidth,height=surface.offsetHeight;if(!width||!height)return;
-  const ratio=Math.min(window.devicePixelRatio||1,1.5),cw=width+24,ch=height+48;
+  const topPadding = targetSelector === '.overlay-widget' ? 96 : 36;
+  const ratio=Math.min(window.devicePixelRatio||1,1.5),cw=width+24,ch=height+topPadding+12;
   canvas.width=Math.round(cw*ratio);canvas.height=Math.round(ch*ratio);
-  canvas.style.width=`${cw}px`;canvas.style.height=`${ch}px`;canvas.style.left = (surface.offsetLeft - 12) + String.fromCharCode(112,120); canvas.style.top = (surface.offsetTop - 36) + String.fromCharCode(112,120); ctx.scale(ratio,ratio);
+  canvas.style.width=`${cw}px`;canvas.style.height=`${ch}px`;canvas.style.left = `${surface.offsetLeft - 12}px`; canvas.style.top = `${surface.offsetTop - topPadding}px`; ctx.scale(ratio,ratio);
   const gw=Math.max(48,Math.min(224,Math.round(width*.45))),gh=56;
   const buffer=document.createElement('canvas');buffer.width=gw;buffer.height=gh;
   const bc=buffer.getContext('2d');if(!bc)return;
@@ -36,7 +37,7 @@ export function ChatFire({direction,duration,seed,targetSelector}:{direction:'in
    for(let n=0;n<4;n++){stepChatFire(heat,next,gw,gh,phase.ignition,phase.fuel,frame++,random);[heat,next]=[next,heat];}
    for(let i=0;i<heat.length;i++){const color=palette[Math.min(255,Math.round(heat[i]))],at=i*4;pixels.data[at]=color[0];pixels.data[at+1]=color[1];pixels.data[at+2]=color[2];pixels.data[at+3]=color[3];}
    bc.putImageData(pixels,0,0);ctx.clearRect(0,0,cw,ch);
-   const baseline=36+height*(1-phase.burnFront),flameHeight=Math.min(86,Math.max(54,height*.75));
+   const baseline=topPadding+height*(1-phase.burnFront),flameHeight=Math.min(86,Math.max(54,height*.75));
    ctx.globalCompositeOperation='screen';ctx.filter='blur(5px)';ctx.globalAlpha=.32*phase.fuel;
    ctx.drawImage(buffer,12,baseline-flameHeight,width,flameHeight+4);
    ctx.filter='none';ctx.globalAlpha=phase.fuel;ctx.drawImage(buffer,12,baseline-flameHeight,width,flameHeight);
@@ -51,6 +52,6 @@ export function ChatFire({direction,duration,seed,targetSelector}:{direction:'in
   };
   request=window.requestAnimationFrame(draw);
   return ()=>{finish();reduced?.removeEventListener?.('change',onReduced);};
- },[direction,duration,seed]);
+ },[direction,duration,seed,targetSelector]);
  return <canvas ref={ref} className="chat-fire-canvas" aria-hidden="true"/>;
 }

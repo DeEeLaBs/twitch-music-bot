@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Bell, Copy, Eye, EyeOff, Grid3x3, Image as ImageIcon, ListOrdered, Maximize2, MessageSquare, Music2, Plus, Radio, Redo2, Sparkles, Tag, Target, Timer, Trash2, Type, Undo2, Video, Volume2, VolumeX, ZoomIn, ZoomOut } from 'lucide-react';
+import { Bell, Copy, Eye, EyeOff, Globe, Grid3x3, Image as ImageIcon, ListOrdered, Maximize2, MessageSquare, Music2, Pencil, Plus, Radio, Redo2, Sparkles, Tag, Target, Timer, Trash2, Type, Undo2, Video, Volume2, VolumeX, ZoomIn, ZoomOut } from 'lucide-react';
+import { WebsiteFields } from './WebsiteWidget.tsx';
 import { OverlayAutosave, type AutosaveStatus } from '../overlayAutosave.ts';
 import { OverlayCollection, overlayRequest, type OverlayDocument } from './OverlayCollection.tsx';
 import { OverlayDesignMenu } from './OverlayDesignMenu.tsx';
@@ -15,6 +16,7 @@ import type { CreatorEvent } from '../alertBox.ts';
 import {
   bindScene,
   DESIGN_PRESETS,
+  MAX_LAYER_NAME_LENGTH,
   overlayBrowserUrl,
   pixelFactor,
   bringToFront,
@@ -120,6 +122,7 @@ const WIDGET_CHOICES: Array<{ type: SceneWidgetType; de: string; en: string; ico
   { type: 'text', de: 'Text', en: 'Text', icon: Type },
   { type: 'image', de: 'Bilder', en: 'Images', icon: ImageIcon },
   { type: 'video', de: 'Video', en: 'Video', icon: Video },
+  { type: 'website', de: 'Website', en: 'Website', icon: Globe },
   { type: 'fx', de: 'Effekt', en: 'Effect', icon: Sparkles }
 ];
 
@@ -127,7 +130,7 @@ const WIDGET_GROUPS: Array<{ de: string; en: string; types: SceneWidgetType[] }>
   { de: 'Stream', en: 'Stream', types: ['music-player', 'twitch-chat'] },
   { de: 'Alerts', en: 'Alerts', types: ['alert', 'fx', 'greeting', 'wheel', 'games'] },
   { de: 'Ziele', en: 'Goals', types: ['label', 'goal', 'leaderboard', 'countdown'] },
-  { de: 'Medien', en: 'Media', types: ['text', 'image', 'video'] }
+  { de: 'Medien', en: 'Media', types: ['text', 'image', 'video', 'website'] }
 ];
 
 interface OverlayEditorProps {
@@ -154,10 +157,12 @@ function OverlayCanvasEditor({ playback, language = 'de', embedded = false, docu
   const [zoom, setZoom] = useState(1);
   const [snap, setSnap] = useState(true);
   const [liveMode, setLiveMode] = useState(false);
+  const [websitePreviewUrl, setWebsitePreviewUrl] = useState('');
+  const [websiteNameDraft, setWebsiteNameDraft] = useState<string | null>(null);
   const [muted, setMuted] = useState(false);
   const [resolutionOpen, setResolutionOpen] = useState(false);
   const [simulateOpen, setSimulateOpen] = useState(false);
-  const [animationPreview, setAnimationPreview] = useState({ id: 0, popup: false });
+  const [animationPreview, setAnimationPreview] = useState({ id: 0, popup: false, exit: false });
   useEffect(() => {
     if (!animationPreview.popup) return;
     const frame = window.requestAnimationFrame(() => sendSongSample(language));
@@ -180,6 +185,11 @@ function OverlayCanvasEditor({ playback, language = 'de', embedded = false, docu
 
   const scene = options.scene ?? sceneFromLegacy(options.chat);
   const selected = scene.widgets.find(widget => widget.id === selectedId) || null;
+  const website = scene.widgets.find(widget => widget.type === 'website' && widget.visible !== false);
+  const visibleWebsiteUrl = website?.variant ?? '';
+  useEffect(() => {
+    setWebsitePreviewUrl(current => current === visibleWebsiteUrl ? current : '');
+  }, [visibleWebsiteUrl]);
   const importedClipId = alertClipId || options.alertBox.creator.clips.find(clip => clip.layers.length)?.id || '';
 
   useEffect(() => {
@@ -396,7 +406,7 @@ function OverlayCanvasEditor({ playback, language = 'de', embedded = false, docu
       onRelease={() => { armed.current = false; }}
       onWidgetCss={editWidgetCss}
       onPreviewChatAnimation={direction => window.requestAnimationFrame(()=>window.dispatchEvent(new CustomEvent('overlay:chat-motion-preview',{detail:{direction}})))}
-      onPreviewAnimation={kind => setAnimationPreview(current => ({id: current.id + 1, popup: kind === 'popup'}))}
+      onPreviewAnimation={kind => setAnimationPreview(current => ({id: current.id + 1, popup: kind === 'popup', exit: kind === 'player-exit'}))}
     />
   ) : selected?.type === 'alert' ? (
     <div><button type="button" onClick={() => void importCreatorAlerts()}>{ui('Aus Alert-Designer importieren', 'Import from alert designer')}</button>
@@ -406,6 +416,21 @@ function OverlayCanvasEditor({ playback, language = 'de', embedded = false, docu
       language={language}
       onPick={setAlertClipId}
     /></div>
+  ) : selected?.type === 'website' ? (
+    <WebsiteFields value={selected.variant} visible={selected.visible !== false} viewport={selected.websiteViewport} opacity={selected.websiteOpacity} language={language}
+      onSave={variant => {
+        const current = optionsRef.current;
+        if (current.scene) edit(() => bindScene(current, updateWidget(current.scene!, selected.id, { variant })), true);
+      }}
+      onViewport={websiteViewport => {
+        const current = optionsRef.current;
+        if (current.scene) edit(() => bindScene(current, updateWidget(current.scene!, selected.id, { websiteViewport })), true);
+      }}
+      onOpacity={websiteOpacity => {
+        const current = optionsRef.current;
+        if (current.scene) edit(() => bindScene(current, updateWidget(current.scene!, selected.id, { websiteOpacity })), true);
+      }}
+      onPreview={setWebsitePreviewUrl} />
   ) : selected ? (
     <StreamWidgetMenu
       widget={selected}
@@ -460,12 +485,37 @@ function OverlayCanvasEditor({ playback, language = 'de', embedded = false, docu
         {scene.widgets.length === 0 && <p className="canvas-note canvas-layer-empty">{ui('Füge ein Widget hinzu, um das Overlay aufzubauen.', 'Add a widget to build the overlay.')}</p>}
         <div className="canvas-layers" role="list">
           {[...scene.widgets].sort((a, b) => b.frame.z - a.frame.z).map(widget => (
-            <div key={widget.id} className={`${selectedId === widget.id ? 'is-active' : ''} ${widget.visible === false ? 'is-concealed' : ''}`} role="listitem">
-              <button type="button" onClick={() => selectWidget(widget.id)} onDoubleClick={() => {
+            <div key={widget.id} className={`${selectedId === widget.id ? 'is-active' : ''} ${widget.visible === false ? 'is-concealed' : ''} ${widget.type === 'website' ? 'canvas-website-layer' : ''}`} role="listitem">
+              {widget.type === 'website' && websiteNameDraft !== null ? (
+                <input className="canvas-layer-name-input" aria-label={ui('Website-Ebenenname', 'Website layer name')}
+                  placeholder={widgetLabel(widget.type)} maxLength={MAX_LAYER_NAME_LENGTH} autoFocus
+                  value={websiteNameDraft} onChange={event => setWebsiteNameDraft(event.target.value)}
+                  onBlur={() => {
+                    setWebsiteNameDraft(null);
+                    if (websiteNameDraft.trim() === (widget.name ?? '')) return;
+                    edit(current => current.scene
+                      ? bindScene(current, updateWidget(current.scene, widget.id, { name: websiteNameDraft }))
+                      : current, true);
+                  }}
+                  onKeyDown={event => {
+                    if (event.key === 'Enter' || event.key === 'Escape') {
+                      event.preventDefault();
+                      event.stopPropagation();
+                      if (event.key === 'Enter') event.currentTarget.blur();
+                      else setWebsiteNameDraft(null);
+                    }
+                  }} />
+              ) : <button type="button" title={widget.name || undefined} onClick={() => selectWidget(widget.id)} onDoubleClick={() => {
                 const current = optionsRef.current;
                 if (!current.scene) return;
                 replace(bindScene(current, bringToFront(current.scene, widget.id)));
-              }}>{widgetLabel(widget.type)}</button>
+              }}>{widget.name || widgetLabel(widget.type)}</button>}
+              {widget.type === 'website' && websiteNameDraft === null && (
+                <button type="button" aria-label={ui('Website-Ebene umbenennen', 'Rename website layer')}
+                  title={ui('Umbenennen', 'Rename')} onClick={() => setWebsiteNameDraft(widget.name ?? '')}>
+                  <Pencil aria-hidden="true" />
+                </button>
+              )}
               <button type="button" aria-pressed={widget.visible !== false} aria-label={widget.visible === false ? ui('Ebene zeigen', 'Show layer') : ui('Ebene verbergen', 'Hide layer')} onClick={() => {
                 const current = optionsRef.current;
                 if (!current.scene) return;
@@ -520,7 +570,9 @@ function OverlayCanvasEditor({ playback, language = 'de', embedded = false, docu
             snap={snap}
             zoom={zoom}
             selectedId={selectedId}
+            websitePreviewUrl={websitePreviewUrl}
             playerPreviewKey={animationPreview.id}
+            playerExitPreview={animationPreview.exit}
             alertClipId={importedClipId}
             onSelect={selectWidget}
             onGestureStart={() => { dragging.current = true; gestureScene.current = JSON.stringify(optionsRef.current.scene); snapshot(); }}
@@ -569,7 +621,7 @@ function OverlayCanvasEditor({ playback, language = 'de', embedded = false, docu
         </div>
       </div>
       <aside className="canvas-inspector-dock">
-        <header>{selected ? widgetLabel(selected.type) : ui('Eigenschaften', 'Properties')}</header>
+        <header>{selected ? selected.name || widgetLabel(selected.type) : ui('Eigenschaften', 'Properties')}</header>
         <div className="canvas-inspector-body">{inspector}</div>
       </aside>
     </div>

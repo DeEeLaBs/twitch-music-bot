@@ -17,6 +17,7 @@ export function ObsOverlayPage({ playback, language = 'en' }: ObsOverlayPageProp
   const token = typeof window === 'undefined' ? '' : new URLSearchParams(window.location.search).get('token') || '';
   const overlayId = new URLSearchParams(window.location.search).get('id');
   const updates = useRef(0);
+  const liveDocument = useRef(false);
   const [resolvedId, setResolvedId] = useState('');
   const [allowed, setAllowed] = useState(false);
   const [saved, setSaved] = useState<OverlayOptions | null>(null);
@@ -24,20 +25,35 @@ export function ObsOverlayPage({ playback, language = 'en' }: ObsOverlayPageProp
   useEffect(() => {
     if (!token) return undefined;
     let cancelled = false, polling = false;
-    const refresh = () => {if(polling)return;polling=true;const version=updates.current;return fetch(`/api/v1/overlay/access?token=${encodeURIComponent(token)}${overlayId === null ? '' : `&id=${encodeURIComponent(overlayId)}`}`, { cache: 'no-store' })
+    const controller = new AbortController();
+    let lastCheck = 0;
+    const refresh = () => {
+      if (polling || (liveDocument.current && Date.now() - lastCheck < 15_000)) return;
+      lastCheck = Date.now();
+      polling = true;
+      const version = updates.current;
+      return fetch(`/api/v1/overlay/access?token=${encodeURIComponent(token)}${overlayId === null ? '' : `&id=${encodeURIComponent(overlayId)}`}`, {
+        cache: 'no-store',
+        signal: AbortSignal.any([controller.signal, AbortSignal.timeout(3000)]),
+      })
       .then(response => response.ok ? response.json() : Promise.reject(new Error('denied')))
       .then(data => {
         if (cancelled || version !== updates.current) return;
         setResolvedId(data.id);
-        setSaved(mergeOverlayOptions(data.options));
+        const next = mergeOverlayOptions(data.options);
+        setSaved(previous => JSON.stringify(previous) === JSON.stringify(next) ? previous : next);
         setAllowed(true);
       })
       .catch(() => {
-        if (!cancelled && version === updates.current) setAllowed(false);
-      }).finally(()=>{polling=false;});};
+        if (!cancelled && version === updates.current) {
+          liveDocument.current = false;
+          setAllowed(false);
+        }
+      }).finally(()=>{polling=false;});
+    };
     void refresh();
     const interval = window.setInterval(refresh, 1000);
-    return () => { cancelled = true; window.clearInterval(interval); };
+    return () => { cancelled = true; controller.abort(); window.clearInterval(interval); };
   }, [token, overlayId]);
 
   useEffect(() => {
@@ -51,13 +67,14 @@ export function ObsOverlayPage({ playback, language = 'en' }: ObsOverlayPageProp
           const body=JSON.parse(String(message.data));
           if(body.type!=='overlay_document'||body.data?.id!==resolvedId)return;
           updates.current++;
+          liveDocument.current = Boolean(body.data.options);
           if(body.data.options){setSaved(mergeOverlayOptions(body.data.options));setAllowed(true);}else setAllowed(false);
         }catch{/* Ignore unrelated messages. */}
       };
       socket.onerror=()=>socket?.close();
-      socket.onclose=()=>{if(!stopped)timer=setTimeout(connect,1000);};
+      socket.onclose=()=>{if(!stopped){liveDocument.current=false;timer=setTimeout(connect,1000);}};
     };
-    connect();return()=>{stopped=true;clearTimeout(timer);socket?.close();};
+    connect();return()=>{stopped=true;liveDocument.current=false;clearTimeout(timer);socket?.close();};
   },[resolvedId,token]);
 
   if (!allowed) return <div className="overlay-denied" role="status">Overlay nicht verfügbar.</div>;

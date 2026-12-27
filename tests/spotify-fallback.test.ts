@@ -5,6 +5,31 @@ import { validateConfig } from '../src/server/validation.ts';
 import { QueueManager } from '../src/server/queueManager.ts';
 import { SpotifyService } from '../src/server/spotifyService.ts';
 
+test('Spotify catalog shares requests and reuses successful results within the same account', async (t) => {
+  const service = new SpotifyService('test-client');
+  const internal = service as unknown as {
+    profile: { id: string };
+    api: () => Promise<Response>;
+    searchSpotifyCatalog(query: string, market: string): Promise<unknown[]>;
+  };
+  internal.profile = { id: 'account-a' };
+  t.mock.method(service, 'isConnected', () => true);
+  let calls = 0;
+  internal.api = async () => {
+    calls++;
+    return Response.json({ tracks: { items: [{ id: 'track', duration_ms: 120000 }] } });
+  };
+  const search = () => internal.searchSpotifyCatalog('artist title', 'DE');
+  const results = await Promise.all([search(), search()]);
+  assert.equal(results[0].length, 1);
+  assert.deepEqual(results[0], results[1]);
+  await search();
+  assert.equal(calls, 1);
+  internal.profile = { id: 'account-b' };
+  await search();
+  assert.equal(calls, 2);
+});
+
 test('simultaneous Spotify requests share one lookup and a failed lookup can be retried', async () => {
   const service = new SpotifyService('test-client');
   let calls = 0;

@@ -1,4 +1,5 @@
-const { app, BrowserWindow, shell, session, ipcMain } = require('electron');
+const { app, BrowserWindow, dialog, shell, session, ipcMain } = require('electron');
+const { checkStartupUpdate } = require('./startupUpdate.cjs');
 const {mainWindowChrome}=require('./windowChrome.cjs');
 const path = require('node:path');
 const fs = require('node:fs');
@@ -447,8 +448,17 @@ if (!isPrimaryInstance) {
     });
 
     const checkServer = () => {
-      win.loadURL('http://127.0.0.1:3000/').catch(() => {
-        setTimeout(checkServer, 150); 
+      if (!win || win.isDestroyed()) return;
+      const mainWindow = win;
+      mainWindow.loadURL('http://127.0.0.1:3000/').then(() => {
+        void checkStartupUpdate({
+          platform: process.platform, arch: process.arch,
+          releaseBuild: typeof __MUSICBOT_RELEASE__ !== 'undefined' && __MUSICBOT_RELEASE__,
+          version: app.getVersion(), window: mainWindow,
+          showMessageBox: dialog.showMessageBox, openExternal: shell.openExternal,
+        }).catch(error => console.warn('[Update]', error.message));
+      }, () => {
+        setTimeout(checkServer, 150);
       });
     };
     

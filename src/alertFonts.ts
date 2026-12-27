@@ -135,12 +135,14 @@ export function parseFontDataUrl(dataUrl: string, fileName: string): { ok: true;
   };
 }
 
+export const MAX_SAVED_FONTS = 124;
+
 export function normalizeAlertFonts(value: unknown): AlertFontAsset[] {
   if (!Array.isArray(value)) return [];
   const next: AlertFontAsset[] = [];
   const seen = new Set<string>();
   for (const item of value) {
-    if (next.length >= 24 || !item || typeof item !== 'object') continue;
+    if (next.length >= MAX_SAVED_FONTS || !item || typeof item !== 'object') continue;
     const raw = item as Partial<AlertFontAsset>;
     const url = String(raw.url || '');
     const family = sanitizeFontFamily(String(raw.family || ''));

@@ -1,20 +1,24 @@
 import {QuizShowSettings} from './QuizShowSettings.tsx';
 import {OverlayAutosave,type AutosaveStatus} from '../overlayAutosave.ts';
-import {useEffect,useRef,useState} from 'react';
+import {useEffect,useMemo,useRef,useState} from 'react';
 import {apiFetch} from '../apiClient.ts';
-import {GAME_LABELS,validateGames,type GameKind,type GameSettings,type GameSnapshot} from '../chatGames.ts';
+import {GAME_LABELS,validateGames,type GameKind,type GameSettings,type GameSnapshot,type GameStatus} from '../chatGames.ts';
 import {GameContentEditor} from './GameContentEditor.tsx';
 import {GameDisplay,GAME_PREVIEW,gamePreview} from './GamesWidget.tsx';
-async function request(action:string,body:unknown={}):Promise<GameSnapshot>{const response=await apiFetch('/api/v1/games/'+action,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body),signal:AbortSignal.timeout(8000)});const data=await response.json();if(!response.ok)throw Error(data.error||'Spielanfrage fehlgeschlagen.');return data;}
+async function request(action:'read',body?:unknown):Promise<GameSnapshot>;
+async function request(action:string,body?:unknown):Promise<GameStatus>;
+async function request(action:string,body:unknown={}):Promise<GameStatus>{const response=await apiFetch('/api/v1/games/'+action,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body),signal:AbortSignal.timeout(8000)});const data=await response.json();if(!response.ok)throw Error(data.error||'Spielanfrage fehlgeschlagen.');return data;}
 export function GamesStudio(){
- const [state,setState]=useState<GameSnapshot|null>(null),[settings,setSettings]=useState<GameSettings>({seconds:30,minimum:1,maximum:100,quizzes:[],words:[],adventures:[]}),[kind,setKind]=useState<GameKind>('quiz'),[selected,setSelected]=useState(''),[busy,setBusy]=useState(false),[note,setNote]=useState('');
+ const [state,setState]=useState<GameStatus|null>(null),[settings,setSettings]=useState<GameSettings>({seconds:30,minimum:1,maximum:100,quizzes:[],words:[],adventures:[]}),[kind,setKind]=useState<GameKind>('quiz'),[selected,setSelected]=useState(''),[busy,setBusy]=useState(false),[note,setNote]=useState('');
  const [wordPreviewMistakes,setWordPreviewMistakes]=useState(5);
  const saver=useRef<OverlayAutosave<GameSettings>|null>(null);
  const [saveStatus,setSaveStatus]=useState<AutosaveStatus>({state:'saved',dirty:false});
  const version=useRef(0);
  const roundActive=!!state?.round;
- let validation='';
- try{validateGames(settings);}catch(e){validation=e instanceof Error?e.message:'Ungültige Einstellungen.';}
+ const validation=useMemo(()=>{
+  try{validateGames(settings);return '';}
+  catch(e){return e instanceof Error?e.message:'Ungültige Einstellungen.';}
+ },[settings]);
  const dirty=!!state&&(saveStatus.dirty||!!validation);
  useEffect(()=>{
   let stopped=false,polling=false;
@@ -23,12 +27,13 @@ export function GamesStudio(){
    polling=true;
    const current=version.current;
    try{
-    const next=await request('read');
+    const initial=saver.current ? null : await request('read');
+    const next=initial ?? await request('status');
     if(stopped||current!==version.current)return;
     setState(next);
-    if(!saver.current){
-     setSettings(next.settings);
-     saver.current=new OverlayAutosave(next.settings,async draft=>{
+    if(initial){
+     setSettings(initial.settings);
+     saver.current=new OverlayAutosave(initial.settings,async draft=>{
       version.current++;
       try{
        const saved=await request('configure',{settings:draft});

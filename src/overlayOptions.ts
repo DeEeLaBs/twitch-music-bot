@@ -51,6 +51,7 @@ export interface OverlayOptions {
   queuePopShowArt: boolean;
   useMarquee: boolean;
   hideWhenIdle: boolean;
+  idleHideSeconds: number;
   showLogo: boolean;
   showBorder: boolean;
   freePositioning: boolean;
@@ -93,6 +94,7 @@ export const DEFAULT_OVERLAY_OPTIONS: OverlayOptions = {
   shadowStrength: 55, logoSize: 54, fontStyle: 'modern', fontFamily: '', textAlign: 'left', artworkShape: 'rounded', artworkScale: 100, animation: 'fade',
   progressStyle: 'bar', backgroundImageUrl: '', logoImageUrl: '', customCss: '', positions: DEFAULT_OVERLAY_POSITIONS,
   chat: DEFAULT_CHAT_OPTIONS,
+  idleHideSeconds: 0,
   alertBox: defaultAlertBox()
 };
 
@@ -101,6 +103,7 @@ export function mergeOverlayOptions(options?: Partial<OverlayOptions> | null): O
   return {
     ...DEFAULT_OVERLAY_OPTIONS,
     ...incoming,
+    idleHideSeconds: normalizeIdleHideSeconds(incoming.idleHideSeconds),
     artworkScale: typeof incoming.artworkScale === 'number' && Number.isFinite(incoming.artworkScale) ? Math.max(50, Math.min(200, incoming.artworkScale)) : 100,
     fontFamily: String(incoming.fontFamily || '').slice(0, 120),
     positions: { ...DEFAULT_OVERLAY_POSITIONS, ...(incoming.positions || {}) },
@@ -116,6 +119,11 @@ const clampNumber = (value: string | null, fallback: number, min: number, max: n
   if (value === null || value.trim() === '') return fallback;
   const parsed = Number(value); return Number.isFinite(parsed) ? Math.min(max, Math.max(min, parsed)) : fallback;
 };
+function normalizeIdleHideSeconds(value: unknown): number {
+  return typeof value === 'number' && Number.isFinite(value)
+    ? Math.max(0, Math.min(10, Math.round(value)))
+    : DEFAULT_OVERLAY_OPTIONS.idleHideSeconds;
+}
 const oneOf = <T extends readonly string[]>(value: string | null, allowed: T, fallback: T[number]): T[number] => value && allowed.includes(value) ? value as T[number] : fallback;
 const safeText = (value: string | null, max: number) => (value || '').slice(0, max);
 const parsePosition = (value: string | null, fallback: OverlayPosition): OverlayPosition => {
@@ -150,6 +158,7 @@ export function parseOverlayOptions(params: URLSearchParams): OverlayOptions {
     queuePopShowArt: isOne(params.get('queuePopShowArt'), DEFAULT_OVERLAY_OPTIONS.queuePopShowArt),
     useMarquee: isOne(params.get('useMarquee'), DEFAULT_OVERLAY_OPTIONS.useMarquee),
     hideWhenIdle: isOne(params.get('hideWhenIdle'), DEFAULT_OVERLAY_OPTIONS.hideWhenIdle),
+    idleHideSeconds: normalizeIdleHideSeconds(clampNumber(params.get('idleHideSeconds'), DEFAULT_OVERLAY_OPTIONS.idleHideSeconds, 0, 10)),
     showLogo: isOne(params.get('showLogo'), DEFAULT_OVERLAY_OPTIONS.showLogo),
     showBorder: isOne(params.get('showBorder'), DEFAULT_OVERLAY_OPTIONS.showBorder),
     freePositioning: isOne(params.get('freePositioning'), DEFAULT_OVERLAY_OPTIONS.freePositioning),
@@ -188,7 +197,7 @@ export function createOverlaySearch(options: OverlayOptions): string {
     showRequesterAvatar: options.showRequesterAvatar ? '1' : '0', showRequesterBadge: options.showRequesterBadge ? '1' : '0',
     queuePop: options.queuePop ? '1' : '0', queuePopSeconds: String(options.queuePopSeconds),
     queuePopAnimation: options.queuePopAnimation, queuePopPosition: options.queuePopPosition, queuePopStyle: options.queuePopStyle, queuePopShowArt: options.queuePopShowArt ? '1' : '0',
-    useMarquee: options.useMarquee ? '1' : '0', hideWhenIdle: options.hideWhenIdle ? '1' : '0', showLogo: options.showLogo ? '1' : '0', showBorder: options.showBorder ? '1' : '0',
+    useMarquee: options.useMarquee ? '1' : '0', hideWhenIdle: options.hideWhenIdle ? '1' : '0', idleHideSeconds: String(options.idleHideSeconds), showLogo: options.showLogo ? '1' : '0', showBorder: options.showBorder ? '1' : '0',
     freePositioning: options.freePositioning ? '1' : '0', accent: normalizeAccent(options.accent), scale: String(options.scale), radius: String(options.radius),
     backgroundOpacity: String(options.backgroundOpacity), shadowStrength: String(options.shadowStrength), logoSize: String(options.logoSize),
     fontStyle: options.fontStyle, fontFamily: options.fontFamily || '', textAlign: options.textAlign, artworkShape: options.artworkShape, artworkScale: String(options.artworkScale ?? 100), animation: options.animation, progressStyle: options.progressStyle,

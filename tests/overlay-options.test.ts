@@ -2,6 +2,15 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createOverlaySearch, DEFAULT_OVERLAY_OPTIONS, mergeOverlayOptions, OVERLAY_POP_ANIMATIONS, OVERLAY_POP_POSITIONS, OVERLAY_POP_STYLES, parseOverlayOptions, QUEUE_POP_PRESETS, recommendedOverlaySize } from '../src/overlayOptions.ts';
 
+test('idle hide delay defaults to immediate and round-trips with a ten-second limit', () => {
+  const options = mergeOverlayOptions({ hideWhenIdle: true, idleHideSeconds: 7 });
+  assert.equal(parseOverlayOptions(new URLSearchParams(createOverlaySearch(options))).idleHideSeconds, 7);
+  assert.equal(mergeOverlayOptions({ idleHideSeconds: 100 }).idleHideSeconds, 10);
+  assert.equal(mergeOverlayOptions({ idleHideSeconds: NaN }).idleHideSeconds, 0);
+  assert.equal(parseOverlayOptions(new URLSearchParams('idleHideSeconds=-1')).idleHideSeconds, 0);
+  assert.equal(mergeOverlayOptions({ hideWhenIdle: true }).idleHideSeconds, 0);
+});
+
 test('cover size is independent of layout dimensions, persists and safely defaults for old overlays', () => {
   const options = mergeOverlayOptions({artworkScale:150});
   assert.equal(parseOverlayOptions(new URLSearchParams(createOverlaySearch(options))).artworkScale,150);

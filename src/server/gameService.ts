@@ -5,12 +5,12 @@ import {DEFAULT_QUIZ_SHOW,freshQuizShow,type QuizShowProgress,type QuizJoker,typ
 import path from 'node:path';
 import {randomInt,randomUUID} from 'node:crypto';
 import {writeJson} from './atomicStore.ts';
-import {DEFAULT_GAMES, addGameContentPack} from './gameDefaults.ts';
+import {DEFAULT_GAMES, addGameContentPack, addVesperAdventure} from './gameDefaults.ts';
 import {GAME_LABELS,normalizeGuess,validateGames,type GameKind,type GameSettings,type GamePlayer,type GameScore,type PublicGameRound,type GameOutput,type GameSnapshot,type Adventure} from '../chatGames.ts';
-interface Store {version:1;contentPack?:1;quizCatalogVersion?:1;settings:GameSettings;scores:GameScore[];activeId:string|null;completed:string[];quizShow?:QuizShowProgress}
+interface Store {version:1;contentPack?:1;vesperAdded?:true;quizCatalogVersion?:1;settings:GameSettings;scores:GameScore[];activeId:string|null;completed:string[];quizShow?:QuizShowProgress}
 interface Round {public:PublicGameRound;answers:Map<string,{player:GamePlayer;value:number}>;times:Map<string,number>;secret:string|number;correct:number;adventure?:Adventure;hangman?:Hangman;scene:string;pending?:{result:string;winners:GamePlayer[]}}
 export class GameService {
- private store:Store={version:1,contentPack:1,settings:structuredClone(DEFAULT_GAMES),scores:[],activeId:null,completed:[]};
+ private store:Store={version:1,contentPack:1,vesperAdded:true,settings:structuredClone(DEFAULT_GAMES),scores:[],activeId:null,completed:[]};
  private countdownRound='';private event: {id:string;at:number;kind:QuizSound}|undefined;
  private round:Round|null=null;private startToken=randomUUID();private lastStart='';private error='';private blocked=false;
  private file:string;private now:()=>number;private random:(max:number)=>number;
@@ -30,6 +30,10 @@ export class GameService {
     raw.settings=validateGames(addGameContentPack(raw.settings));
     raw.contentPack=1;
    }
+   if(raw.vesperAdded!==true){
+    raw.settings=validateGames(addVesperAdventure(raw.settings));
+    raw.vesperAdded=true;
+   }
    // A saved active marker is deliberately cleared without resuming or awarding points.
    writeJson(file,raw,{strictAtomic:true,preserveBackup:true});this.store=raw;loaded=true;break;
   }catch{}}
@@ -38,7 +42,16 @@ export class GameService {
  private commit(next:Store){if(this.blocked)throw Error(this.error);try{writeJson(this.file,next,{strictAtomic:true});this.store=next;this.error='';}catch{this.error='Spielstand konnte nicht gespeichert werden. Bitte erneut auswerten; Punkte wurden nicht vergeben.';throw Error(this.error);}}
  private choose(max:number){const value=this.random(max);if(!Number.isInteger(value)||value<0||value>=max)throw Error('Auslosung fehlgeschlagen.');return value;}
  output():GameOutput {return structuredClone({round:this.round&&!(this.round.public.phase==='result'&&this.now()>=this.round.public.until)?this.round.public:null,serverNow:this.now(),storageError:this.error,quizShow:{...(this.store.quizShow||freshQuizShow()),design:(this.store.settings.quizShow||DEFAULT_QUIZ_SHOW).design,sound:this.store.settings.quizShow||DEFAULT_QUIZ_SHOW,event:this.event}});}
- snapshot():GameSnapshot {return {...this.output(),settings:structuredClone(this.store.settings),leaders:structuredClone([...this.store.scores].sort((a,b)=>b.points-a.points||a.id.localeCompare(b.id)).slice(0,100)),startToken:this.startToken};}
+ private leaderboard?: { scores: GameScore[]; leaders: GameScore[] };
+ status() {
+  const scores = this.store.scores;
+  if (this.leaderboard?.scores !== scores) {
+   const leaders = [...scores].sort((a,b)=>b.points-a.points||a.id.localeCompare(b.id)).slice(0,100);
+   this.leaderboard = { scores, leaders };
+  }
+  return {...this.output(),leaders:structuredClone(this.leaderboard.leaders),startToken:this.startToken};
+ }
+ snapshot():GameSnapshot {return {...this.status(),settings:structuredClone(this.store.settings)};}
  points(id:string){return this.store.scores.find(p=>p.id===id)?.points||0;}
  configure(raw:unknown){this.tick();if(this.round)throw Error('Einstellungen erst nach Ende der Runde ändern.');const settings=validateGames(raw);this.commit({...this.store,settings});return this.snapshot();}
  start(kind:string,token:unknown,contentId?:string){

@@ -223,6 +223,7 @@ export class SpotifyService {
   }
 
   disconnect() {
+    this.catalogCache.clear();
     this.refreshToken = '';
     this.secrets.set('spotifyRefreshToken', '');
     this.accessToken = '';
@@ -445,7 +446,34 @@ export class SpotifyService {
     };
   }
 
-  private async searchSpotifyCatalog(query: string, market: string, attempt = 0): Promise<any[]> {
+  private readonly catalogCache = new Map<string, { items: any[]; expiresAt: number }>();
+  private readonly pendingCatalogSearches = new Map<string, Promise<any[]>>();
+
+  private searchSpotifyCatalog(query: string, market: string): Promise<any[]> {
+    const accountId = this.profile?.id;
+    if (!accountId || !this.isConnected()) return this.fetchSpotifyCatalog(query, market);
+    const key = JSON.stringify([accountId, market, query]);
+    const cached = this.catalogCache.get(key);
+    if (cached && cached.expiresAt > Date.now()) return Promise.resolve(cached.items);
+    this.catalogCache.delete(key);
+    const pending = this.pendingCatalogSearches.get(key);
+    if (pending) return pending;
+
+    const lookup = this.fetchSpotifyCatalog(query, market).then(items => {
+      if (items.length && this.profile?.id === accountId && this.isConnected()) {
+        this.catalogCache.set(key, { items, expiresAt: Date.now() + 60_000 });
+        if (this.catalogCache.size > 256) {
+          const oldest = this.catalogCache.keys().next().value;
+          if (oldest !== undefined) this.catalogCache.delete(oldest);
+        }
+      }
+      return items;
+    }).finally(() => this.pendingCatalogSearches.delete(key));
+    this.pendingCatalogSearches.set(key, lookup);
+    return lookup;
+  }
+
+  private async fetchSpotifyCatalog(query: string, market: string, attempt = 0): Promise<any[]> {
     const marketParam = market ? `&market=${encodeURIComponent(market)}` : '';
     try {
       const response = await this.api(`/search?q=${encodeURIComponent(query)}&type=track&limit=10${marketParam}`);
@@ -458,7 +486,7 @@ export class SpotifyService {
       const wait = /Erneut in (\d+)s/.exec(message);
       if (wait && attempt < 1 && Number(wait[1]) <= 2) {
         await new Promise(resolve => setTimeout(resolve, Number(wait[1]) * 1000));
-        return this.searchSpotifyCatalog(query, market, attempt + 1);
+        return this.fetchSpotifyCatalog(query, market, attempt + 1);
       }
       throw error;
     }

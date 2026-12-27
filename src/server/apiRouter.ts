@@ -36,7 +36,6 @@ export function createApiRouter(options:{sessionToken:string;appVersion:string;o
   api.use(createGameOutputRoutes(options.games));
   api.use(createWheelOutputRoutes(options.wheel));
   api.use(createGreetingOutputRoutes(options.greetings));
-
   api.use((req,_res,next)=>{
     if(['GET','HEAD','OPTIONS'].includes(req.method) && req.path !== '/nectar/poll-commands') return next();
     if(req.headers['x-bot-session']!==options.sessionToken){ next(new BotError('AUTH_REQUIRED','Ungültige lokale Sitzung. Oberfläche neu laden.',403)); return; }

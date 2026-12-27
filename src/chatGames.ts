@@ -5,13 +5,15 @@ export interface QuizQuestion {id:string;question:string;answers:string[];correc
 export interface GameWord {id:string;word:string;hint:string}
 export interface AdventureScene {id:string;text:string;choices:{text:string;next:string}[]}
 export interface Adventure {id:string;name:string;entry:string;scenes:AdventureScene[]}
+export const MAX_ADVENTURES = 21;
 export interface GameSettings {seconds:number;minimum:number;maximum:number;quizzes:QuizQuestion[];words:GameWord[];adventures:Adventure[];quizShow?:QuizShowSettings;quizCategory?:string}
 export interface GamePlayer {id:string;name:string}
 export interface GameScore extends GamePlayer {points:number}
 export interface HangmanPublic {remaining:number;maximum:number;letters:{value:string;correct:boolean}[];wrongWords:string[]}
 export interface PublicGameRound {id:string;kind:GameKind;phase:'running'|'paused'|'settling'|'result';startedAt:number;prompt:string;choices:string[];votes:number[];deadline:number;remaining:number;hint:string;result:string;until:number;steps:number;hidden?:number[];winners?:string[];correct?:number;word?:HangmanPublic}
 export interface GameOutput {round:PublicGameRound|null;serverNow:number;storageError:string;quizShow?:QuizShowOutput}
-export interface GameSnapshot extends GameOutput {settings:GameSettings;leaders:GameScore[];startToken:string}
+export interface GameStatus extends GameOutput {leaders:GameScore[];startToken:string}
+export interface GameSnapshot extends GameStatus {settings:GameSettings}
 export const GAME_LABELS:Record<GameKind,string>={quiz:'Quiz',number:'Zahlenraten',word:'Wort erraten',adventure:'Chat-Abenteuer'};
 
 function text(value:unknown,max=240,empty=false):string {if(typeof value!=='string'||value.length>max||(!empty&&!value.trim())||/[\x00-\x1f\x7f]/.test(value))throw Error(`Texte benötigen ${empty?'0':'1'} bis ${max} Zeichen ohne Steuerzeichen.`);return value.trim();}
@@ -33,5 +35,5 @@ export function validateGames(raw:unknown):GameSettings {
   const canEnd=new Set(endings.map(s=>s.id));for(let i=0;i<scenes.length;i++)for(const s of scenes)if(s.choices.some(c=>canEnd.has(c.next)))canEnd.add(s.id);
   if([...reachable].some(key=>!canEnd.has(key)))throw Error('Jede erreichbare Szene benötigt einen Weg zu einem Ende.');
   return {id:id(a.id),name:text(a.name,80),entry,scenes};
- },1,20));return {seconds:r.seconds,minimum:r.minimum,maximum:r.maximum,quizzes,words,adventures,...(r.quizCategory?{quizCategory:text(r.quizCategory,60)}:{}),...(r.quizShow===undefined?{}:{quizShow:validateQuizShow(r.quizShow)})};
+ },1,MAX_ADVENTURES));return {seconds:r.seconds,minimum:r.minimum,maximum:r.maximum,quizzes,words,adventures,...(r.quizCategory?{quizCategory:text(r.quizCategory,60)}:{}),...(r.quizShow===undefined?{}:{quizShow:validateQuizShow(r.quizShow)})};
 }

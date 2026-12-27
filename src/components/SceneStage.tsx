@@ -1,7 +1,8 @@
 import {GamesWidget} from './GamesWidget.tsx';
 import {WheelWidget} from './WheelWidget.tsx';
 import { GreetingWidget } from './GreetingWidget.tsx';
-import React, { useRef } from 'react';
+import { WebsiteWidget } from './WebsiteWidget.tsx';
+import React, { useMemo, useRef } from 'react';
 import type { PlaybackState } from '../types.ts';
 import type { OverlayOptions } from '../overlayOptions.ts';
 import { OverlayWidget } from './OverlayWidget.tsx';
@@ -39,8 +40,10 @@ interface SceneStageProps {
   snap?: boolean;
   zoom?: number;
   selectedId?: string | null;
+  websitePreviewUrl?: string;
   alertClipId?: string;
   playerPreviewKey?: number;
+  playerExitPreview?: boolean;
   onSelect?: (id: string | null) => void;
   onGestureStart?: () => void;
   onGesture?: (id: string, frame: SceneFrame, phase: 'move' | 'up') => void;
@@ -49,10 +52,17 @@ interface SceneStageProps {
 
 export function SceneStage({
   scene, options, playback, language = 'de', token = '', outputOverlayId = '', preview = false, muted = false, interactive = false, snap = true, zoom = 1,
-  selectedId = null, alertClipId = '', playerPreviewKey = 0, onSelect, onGestureStart, onGesture, onPlace
+  selectedId = null, websitePreviewUrl, alertClipId = '', playerPreviewKey = 0, playerExitPreview = false, onSelect, onGestureStart, onGesture, onPlace
 }: SceneStageProps) {
   const hostRef = useRef<HTMLDivElement>(null);
-  const feed = useStreamFeed(token, preview, alert => planAlert(options.alertBox, alert, language).totalMs);
+  const needsFeed = scene.widgets.some(widget =>
+    (widget.visible !== false || interactive) && (
+      widget.type === 'alert' || widget.type === 'label' || widget.type === 'goal' ||
+      widget.type === 'leaderboard' || widget.type === 'fx' ||
+      (widget.type === 'countdown' && widget.variant === 'clock')
+    )
+  );
+  const feed = useStreamFeed(needsFeed ? token : '', preview, alert => planAlert(options.alertBox, alert, language).totalMs);
   const rootRef = useRef<HTMLDivElement>(null);
   const sceneRef = useRef(scene);
   sceneRef.current = scene;
@@ -109,7 +119,9 @@ export function SceneStage({
     onPlace(type as SceneWidgetType, pointFromEvent(event));
   };
 
-  const widgets = [...scene.widgets].sort((a, b) => a.frame.z - b.frame.z).map(widget => ({ ...widget, frame: displayFrame(widget) }));
+  const widgets = useMemo(() => [...scene.widgets]
+    .sort((a, b) => a.frame.z - b.frame.z)
+    .map(widget => ({ ...widget, frame: displayFrame(widget) })), [scene.widgets]);
   const guides = interactive ? alignmentGuides(widgets, selectedId ?? null, scene.design) : [];
   const guideText = (kind: AlignmentKind) => {
     if (kind === 'symmetric') return language === 'de' ? 'Symmetrisch' : 'Symmetric';
@@ -170,7 +182,7 @@ export function SceneStage({
             >
               {widget.css && <style>{widget.css}</style>}
               {widget.type === 'music-player' && (
-                <OverlayWidget key={interactive ? playerPreviewKey : undefined} playback={playback} options={{ ...options, freePositioning: false }} language={language} disableInternalWs fitFrame />
+                <OverlayWidget key={interactive ? playerPreviewKey : undefined} previewExit={interactive && playerExitPreview && selectedId === widget.id} playback={playback} options={{ ...options, freePositioning: false }} language={language} disableInternalWs fitFrame />
               )}
               {widget.type === 'twitch-chat' && (
                 <OverlayChat options={{ ...options.chat, enabled: true }} token={token} preview={preview} fill />
@@ -186,6 +198,7 @@ export function SceneStage({
               {widget.type === 'text' && <TextWidget variant={widget.variant} />}
               {widget.type === 'image' && <ImageWidget variant={widget.variant} interactive={interactive} />}
               {widget.type === 'video' && <VideoWidget variant={widget.variant} interactive={interactive} muted={muted} />}
+              {widget.type === 'website' && <WebsiteWidget url={widget.variant} visible={widget.visible !== false} editor={interactive || preview} previewUrl={websitePreviewUrl} language={language} viewport={widget.websiteViewport} frame={widget.frame} opacity={widget.websiteOpacity} />}
               {widget.type === 'fx' && <FxWidget alert={feed.alert} variant={widget.variant} preview={preview} selected={interactive && selectedId === widget.id} token={token} />}
               {interactive && selectedId === widget.id && HANDLES.map(handle => (
                 <span key={handle} className={`scene-handle is-${handle}`} data-handle={handle} />

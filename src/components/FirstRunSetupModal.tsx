@@ -203,7 +203,7 @@ export const FirstRunSetupModal: React.FC<FirstRunSetupModalProps> = ({
       googlePollRef.current = window.setInterval(async () => {
         try {
           const statusRes = await fetch('http://127.0.0.1:9863/api/v1/auth/google-status');
-          const status = (await statusRes.json()) as { authenticated?: boolean; state?: string; error?: string };
+          const status = (await statusRes.json()) as { authenticated?: boolean; state?: string; message?: string; error?: string };
           if (status.authenticated) {
             setGoogleReady(true);
             setGoogleBusy(false);
@@ -212,7 +212,8 @@ export const FirstRunSetupModal: React.FC<FirstRunSetupModalProps> = ({
             googlePollRef.current = null;
           } else if (status.state === 'error' || status.state === 'idle') {
             setGoogleBusy(false);
-            if (status.error) setGoogleError(status.error);
+            const errText = status.message || status.error;
+            if (errText) setGoogleError(errText);
             if (googlePollRef.current) clearInterval(googlePollRef.current);
             googlePollRef.current = null;
           }
@@ -221,7 +222,15 @@ export const FirstRunSetupModal: React.FC<FirstRunSetupModalProps> = ({
         }
       }, 1000);
     } catch (err) {
-      setGoogleError(err instanceof Error ? err.message : String(err));
+      const msg = err instanceof Error ? err.message : String(err);
+      const unreachable = /failed to fetch|networkerror|err_connection_refused/i.test(msg);
+      setGoogleError(
+        unreachable
+          ? (de
+              ? 'Desktop-Auth-Server (Port 9863) nicht erreichbar. Starte die Desktop-App oder kopple YTMDesktop später im Setup-Tab.'
+              : 'Desktop auth server (port 9863) is unreachable. Launch the desktop app or pair YTMDesktop later in the Setup tab.')
+          : msg
+      );
       setGoogleBusy(false);
     }
   };
@@ -635,7 +644,12 @@ export const FirstRunSetupModal: React.FC<FirstRunSetupModalProps> = ({
             {step !== 'done' ? (
               <button
                 type="button"
-                onClick={() => setStep(nextSetupStep(step))}
+                onClick={() => {
+                  if (step === 'twitch' && twitchChannel.trim()) {
+                    void onSaveConfig({ twitchChannel: twitchChannel.trim() }).catch(() => {});
+                  }
+                  setStep(nextSetupStep(step));
+                }}
                 className="inline-flex items-center gap-1.5 rounded-xl bg-purple-600 hover:bg-purple-500 px-4 py-2 text-sm font-semibold text-white transition-colors"
               >
                 {step === 'welcome' ? (de ? 'Setup starten' : 'Start Setup') : (de ? 'Weiter' : 'Next')}

@@ -5,6 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import type { BotConfig } from '../src/types.ts';
 import { ConfigService } from '../src/server/configService.ts';
+import { validateConfig } from '../src/server/validation.ts';
 import {
   SETUP_WIZARD_STEPS,
   getSetupAccountSummary,
@@ -94,5 +95,11 @@ describe('First-Run Setup Wizard helpers', () => {
     } finally {
       fs.rmSync(tmpDir, { recursive: true, force: true });
     }
+  });
+
+  it('accepts setupCompleted in validateConfig for POST /api/config', () => {
+    assert.deepEqual(validateConfig({ setupCompleted: true }), { setupCompleted: true });
+    assert.deepEqual(validateConfig({ setupCompleted: false }), { setupCompleted: false });
+    assert.throws(() => validateConfig({ setupCompleted: 'yes' }));
   });
 });

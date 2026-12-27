@@ -535,3 +535,16 @@ test('Spotify playlist shuffle is toggled after the playback context starts', as
     '/me/player/shuffle?state=false&device_id=device'
   ]);
 });
+
+test('SpotifyService treats omitted /v1/me product in Dev Mode as ready while rejecting explicit free tier', () => {
+  const service = new SpotifyService('test-client-id', 'test-device');
+  (service as any).refreshToken = 'fake-refresh-token';
+
+  (service as any).profile = { id: 'dev-user', display_name: 'ChocDeEe' };
+  assert.equal(service.isReadyForPlayback(), true);
+  assert.equal(service.getStatus().premium, true);
+
+  (service as any).profile = { id: 'free-user', product: 'free' };
+  assert.equal(service.isReadyForPlayback(), false);
+  assert.equal(service.getStatus().premium, false);
+});

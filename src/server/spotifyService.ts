@@ -166,11 +166,18 @@ export class SpotifyService {
   subscribe(listener: Listener) { this.listeners.add(listener); return () => this.listeners.delete(listener); }
   private emit(snapshot: SpotifyPlaybackSnapshot) { this.lastSnapshot = snapshot; for (const listener of this.listeners) listener({ ...snapshot }); }
 
+  private hasPremiumProduct(): boolean {
+    const product = this.profile?.product;
+    if (product === 'premium') return true;
+    // Spotify Development Mode apps omit `product` on GET /v1/me; only reject explicit free/open tiers.
+    return Boolean(this.profile?.id) && (product === undefined || product === '');
+  }
+
   getStatus() {
     return {
       configured: Boolean(this.clientId),
       connected: Boolean(this.refreshToken),
-      premium: this.profile?.product === 'premium',
+      premium: this.hasPremiumProduct(),
       accountName: this.profile?.display_name || '',
       accountId: this.profile?.id || '',
       preferredDeviceId: this.preferredDeviceId,
@@ -182,7 +189,7 @@ export class SpotifyService {
   }
 
   isConnected() { return Boolean(this.refreshToken); }
-  isReadyForPlayback() { return this.isConnected() && this.profile?.product === 'premium'; }
+  isReadyForPlayback() { return this.isConnected() && this.hasPremiumProduct(); }
   getLastError() { return this.lastError; }
   getSnapshot() { return { ...this.lastSnapshot }; }
 
@@ -270,7 +277,7 @@ export class SpotifyService {
     const response = await this.api('/me');
     if (!response.ok) throw new Error(`Spotify Profil konnte nicht geladen werden (HTTP ${response.status}).`);
     this.profile = await response.json() as typeof this.profile;
-    if (this.profile?.product !== 'premium') this.lastError = 'Spotify Premium ist für Playback erforderlich.';
+    if (!this.hasPremiumProduct()) this.lastError = 'Spotify Premium ist für Playback erforderlich.';
   }
 
   async devices(): Promise<SpotifyDevice[]> {

@@ -1,65 +1,61 @@
-# Chat-Spiele
+# Chat Games
 
-## Bedienung
+## Usage
 
-Unter **Chat-Spiele** ein Spiel und einen Inhalt auswählen und **Runde starten** drücken. Fragen, Wörter, Hinweise, Abenteuer, Rundenzeit und Zahlenbereich werden unter **Einstellungen & Inhalte** gepflegt. Gültige Änderungen werden automatisch gespeichert. Alle Spielarten enthalten eigene Beispielinhalte. Es läuft kanalweit höchstens eine Runde; das vorhandene Glücksrad bleibt unabhängig.
+Under **Chat Games**, choose a game and a content item, then click **Start Round**. Questions, words, hints, adventures, round duration, and number ranges are managed under **Settings & Content**. Valid changes are saved automatically. All game types include built-in sample content. At most one round runs channel-wide at a time; the existing prize wheel remains independent.
 
-Im Overlay-Designer unter **Alerts → Chat-Spiele** ein Widget hinzufügen, positionieren und skalieren. Mehrere Overlay-Adressen zeigen dieselbe Runde. Die Designer-Vorschau ist statisch und startet nichts. Nach der Auswertung bleibt das Ergebnis acht Sekunden sichtbar, danach ist die Ausgabe transparent.
+In the Overlay Designer under **Alerts -> Chat Games**, add, position, and scale the widget. Multiple overlay URLs display the same round. The designer preview is static and does not start a round. After evaluation, the result remains visible for eight seconds, then the output becomes transparent.
 
-| Befehl | Berechtigung / Wirkung |
+| Command | Permission / Effect |
 | --- | --- |
-| `!game start quiz` | Mods/Broadcaster: erste gespeicherte Quizfrage starten |
-| `!game start zahlen` | Mods/Broadcaster: Zahlenraten starten |
-| `!game start wort` | Mods/Broadcaster: erstes gespeichertes Wort starten |
-| `!game start abenteuer` | Mods/Broadcaster: erstes gespeichertes Abenteuer starten |
-| `!game finish` | Mods/Broadcaster: auswerten bzw. aktuelle Abenteuer-Abstimmung abschließen; fehlgeschlagene Auswertung erneut speichern |
-| `!game cancel` | Mods/Broadcaster: ohne neue Punkte abbrechen |
-| `!game pause`, `!game resume` | Mods/Broadcaster: Abenteuer pausieren/fortsetzen |
-| `!game choose 1` | Mods/Broadcaster: im pausierten Abenteuer Option 1 wählen |
-| `!play <Antwort>` | Zuschauer: Antwort, Tipp oder Optionsnummer abgeben |
-| `!points`, `!points top` | Eigene Punkte / Top 5; einmal pro Person in 30 Sekunden |
+| `!game start quiz` | Mods/Broadcaster: start the first saved quiz question |
+| `!game start zahlen` | Mods/Broadcaster: start number guessing |
+| `!game start wort` | Mods/Broadcaster: start the first saved word |
+| `!game start abenteuer` | Mods/Broadcaster: start the first saved adventure |
+| `!game finish` | Mods/Broadcaster: evaluate or close the current adventure vote; retry saving a failed evaluation |
+| `!game cancel` | Mods/Broadcaster: cancel without awarding new points |
+| `!game pause`, `!game resume` | Mods/Broadcaster: pause or resume an adventure |
+| `!game choose 1` | Mods/Broadcaster: choose option 1 in a paused adventure |
+| `!play <answer>` | Viewers: submit an answer, guess, or option number |
+| `!points`, `!points top` | Viewers: own score / top 5; once per person every 30 seconds |
 
-Aliase: `!spiel`, `!antwort`, `!punkte`. Ein optionaler dritter Parameter beim Start wählt die gespeicherte Inhalts-ID; im Dashboard ist die Auswahl ohne IDs bedienbar. Die Befehle sind auch unter **Commands & Regeln** registriert. Verwaltungsaktionen bleiben zusätzlich fest auf Mods/Broadcaster beschränkt.
+Aliases: `!spiel`, `!antwort`, `!punkte`. An optional third start parameter selects the saved content ID; in the dashboard, selection works without IDs. Commands are also registered under **Commands & Rules**. Management actions remain restricted to mods/broadcaster.
 
-## Regeln
+## Rules
 
-- **Quiz:** Zwei bis vier Auswahlantworten, erste gültige Antwort pro Person zählt. Richtige Antworten erhalten je 10 Punkte bei Zeitablauf oder manueller Auswertung.
-- **Zahlenraten:** Geheime, mit `crypto.randomInt` gleichverteilt gezogene ganze Zahl im konfigurierten Bereich. Erster richtiger Tipp erhält 10 Punkte. Hinweise erscheinen im Overlay und gebündelt im Chat.
-- **Wort erraten:** Ganzes Wort mit `!play` raten; erster richtiger Tipp erhält 10 Punkte. NFKC-Normalisierung, deutsche Kleinschreibung, Satzzeichen entfernen, Leerraum zusammenfassen. Umlaute und Buchstaben bleiben unterscheidbar: „Äpfel“ entspricht nicht „Apfel“. Keine unscharfe Bewertung.
-- **Abenteuer:** Eine Stimme pro Person je Entscheidung; Änderungen sind möglich. Mehrheit gewinnt, Gleichstand wird gleichverteilt ausgelost und im Chat benannt. Ohne Stimmen wird pausiert. Mods können eine Option wählen oder ein neues Abstimmungsfenster öffnen. Keine individuellen Punkte. Spätestens nach 30 Entscheidungsschritten wird beendet.
+- **Quiz:** Two to four choices; the first valid answer per person counts. Correct answers earn 10 points each when time expires or on manual evaluation.
+- **Number Guessing:** Secret integer uniformly drawn with `crypto.randomInt` within the configured range. The first correct guess earns 10 points. Hints appear in the overlay and batched in chat.
+- **Word Guess:** Guess the full word with `!play`; the first correct guess earns 10 points. NFKC normalization, German-aware lowercasing, punctuation removal, and whitespace collapsing apply. Umlauts and base letters stay distinct ("Äpfel" does not match "Apfel"). No fuzzy matching.
+- **Adventure:** One vote per person per decision; vote changes are allowed. Majority wins; ties are broken uniformly at random and announced in chat. Without votes, the adventure pauses. Mods can pick an option or open a new voting window. No individual points. Ends after at most 30 decision steps.
 
-Für Tipps und Stimmen gilt ein Abstand von zwei Sekunden je Person. Die Reihenfolge der serverseitigen Verarbeitung entscheidet bei gleichzeitig eintreffenden richtigen Tipps. Nicht jede Eingabe erzeugt eine Chat-Antwort.
+Guesses and votes have a two-second per-person cooldown. Server processing order decides simultaneous correct guesses. Not every input produces a chat reply.
 
-## Grenzen und Sicherheit
+## Limits and Security
 
-- Rundenzeit 10–300 Sekunden; Zahlenbereich innerhalb 1–10000.
-- Bis zu 100 Quizfragen, 100 Wörter, 20 Abenteuer mit je 50 Szenen und vier Entscheidungen je Szene.
-- Bis zu 1000 Teilnehmer je Runde; bis zu 50000 dauerhaft gespeicherte Punkte-Konten. Dashboard zeigt Top 100.
-- Abenteuer benötigen gültige Verweise und von jeder erreichbaren Szene einen Weg zu einem Ende. Zyklen sind möglich und durch das Schrittlimit begrenzt.
-- Nur frische IRC-Nachrichten des konfigurierten Kanals mit stabiler Twitch-Nutzer-ID werden verarbeitet. Bekannte Wiederholungen, fremde Shared-Chat-Quellen, Bot-Echos und Kanalpunkte-Eingaben werden ausgeschlossen.
-- Eigene Spiele-Ausgaben: höchstens acht Nachrichten pro 30 Sekunden, mindestens 2,5 Sekunden Abstand, maximal 380 UTF-8-Bytes je Nachricht, begrenzte Warteschlange. Lange Inhalte werden aufgeteilt. Andere Bot-Funktionen verwenden weiterhin ihren bisherigen Versandweg. Die Spielebegrenzung ersetzt keine globale Twitch-Begrenzung aller Bot-Nachrichten.
-- Einstellungen und Lösungen werden ausschließlich per sitzungsgeschütztem Dashboard-Endpunkt gelesen. Der token-geschützte OBS-Endpunkt liefert keine Einstellungen, Lösungen vor Auswertung, Teilnehmer-IDs oder Verwaltungs-Token. Auch die Browser-Bundles enthalten die serverseitigen Beispiel-Lösungen nicht.
-- Keine zusätzlichen Rechte, externen Inhalte, Downloads oder Abhängigkeiten. Feldtexte werden als React-Text ausgegeben.
+- Round duration: 10–300 seconds; number range within 1–10000.
+- Up to 100 quiz questions, 100 words, 20 adventures with up to 50 scenes each and four choices per scene.
+- Up to 1000 participants per round; up to 50000 persistently stored score accounts. Dashboard displays the top 100.
+- Adventures require valid references and a path from every reachable scene to an ending. Cycles are allowed and bounded by the step limit.
+- Only fresh IRC messages from the configured channel with a stable Twitch user ID are processed. Known duplicates, foreign shared-chat sources, bot echoes, and Channel Points inputs are excluded.
+- Dedicated game output rate limit: at most 8 messages per 30 seconds, at least 2.5 seconds apart, max 380 UTF-8 bytes per message, bounded queue. Long contents are split.
+- Settings and solutions are read only via the session-protected dashboard endpoint. The token-protected OBS endpoint never exposes settings, pre-evaluation solutions, participant IDs, or management tokens. Browser bundles also do not include server-side sample solutions.
+- No extra permissions, external assets, downloads, or dependencies. Field text is rendered as React text.
 
-Die aktuellen offiziellen Twitch-Grenzen sind unter [Chat & Chatbots](https://dev.twitch.tv/docs/chat) und [IRC Concepts](https://dev.twitch.tv/docs/chat/irc/) beschrieben. Die Anbindung verwendet weiterhin den vorhandenen IRC-Login; es wurde keine zusätzliche Twitch-Verbindung eingerichtet.
+Official Twitch limits: [Chat & Chatbots](https://dev.twitch.tv/docs/chat) and [IRC Concepts](https://dev.twitch.tv/docs/chat/irc/). Integration reuses the existing IRC login.
 
-## Speicherung und Wiederanlauf
+## Persistence and Recovery
 
-`data/chat-games.json` enthält Einstellungen, Punkte anhand Twitch-Nutzer-IDs, eine aktive Rundenmarkierung und die letzten 256 Abschluss-IDs. Anzeigenamen werden bei einer erneuten Punktevergabe aktualisiert und erzeugen kein neues Konto. Abschluss und Punkte werden gemeinsam über die vorhandene atomare Speicherung geschrieben. Erst nach erfolgreichem Schreiben wird das Ergebnis veröffentlicht.
+`data/chat-games.json` stores settings, scores keyed by Twitch user ID, an active round marker, and the last 256 completion IDs. Display names are updated on subsequent point awards without creating duplicate accounts. Completion and points are written atomically together; results are only published after a successful write.
 
-Bei fehlgeschlagener Auswertung bleibt dieselbe Auswertung eingefroren. Weitere Antworten sind gesperrt. Laufzeitsteuerung oder **Auswertung erneut speichern** wiederholen ausschließlich diesen Abschluss. Ein Abbruch verwirft die offene Auswertung ohne neue Punkte. Bei Neustart werden unterbrochene Runden ohne nachträgliche Auswertung beendet. Einstellungen und bereits gespeicherte Punkte bleiben erhalten.
+If saving an evaluation fails, the evaluation stays frozen and further answers are locked. Runtime controls or **Retry Save Evaluation** retry only that completion. Canceling discards the open evaluation without awarding points. On restart, interrupted rounds end without retroactive evaluation, while settings and saved scores are preserved.
 
-Ein unlesbarer Speicher wird aus dem Backup wiederhergestellt. Sind beide unlesbar, bleiben die Dateien erhalten und schreibende Aktionen werden gesperrt. Es gibt keinen automatischen Ranglisten-Reset.
+An unreadable store is recovered from backup. If both are unreadable, files are preserved and write actions are blocked. There is no automatic leaderboard reset.
 
-## Umsetzung und Prüfung
+## Implementation and Verification
 
-1. Gemeinsames Modell und Validierung in `chatGames.ts`; Beispiele ausschließlich in `server/gameDefaults.ts`.
-2. `GameService`: Spielregeln, private Lösungen, Zeitabläufe, atomare Abschlüsse und begrenzte Chat-Ausgaben.
-3. `GameChat` und bestehender IRC-Parser: registrierte Befehle, Rollen, Aktualität, Deduplizierung und Kanalprüfung.
-4. Geschützte API, Dashboard-Inhaltseditor und gemeinsames Overlay-Widget.
+1. Shared model and validation in `chatGames.ts`; sample content exclusively in `server/gameDefaults.ts`.
+2. `GameService`: rules, private solutions, timers, atomic completions, and rate-limited chat output.
+3. `GameChat` and existing IRC parser: registered commands, roles, freshness, deduplication, and channel checks.
+4. Protected API, dashboard content editor, and shared overlay widget.
 
-Gezielte Tests prüfen alle Spielarten, Stimmenänderungen, Gleichstände, Zyklen, Zeitabläufe, Rollen, den tatsächlichen IRC-Parser, parallele HTTP-Starts, veraltete Abenteuer-Aktionen, private Ausgabe, Bundle-Grenzen, stabile Punkte-Identität, Schreibfehler, Backup, Neustart und Chat-Limits mit kontrollierter Uhr. Typprüfung, gesamte Testsuite und Build werden zusätzlich ausgeführt.
-
-Browserprüfung in isolierter lokaler Instanz: alle vier Spiele mit synthetischen Chat-Nachrichten durchgespielt, zwei verschiedene Overlay-Adressen geprüft, Fragenänderung gespeichert und nach Neuladen erhalten, Widget-Ausgabe und 390-Pixel-Layout kontrolliert. Die OBS-Seiten zeigten keine Konsolenfehler. Das Dashboard meldete lediglich den in der Testinstanz bewusst nicht gestarteten YouTube-Companion auf Port 9863; Spiel-Anfragen waren erfolgreich.
-
-Keine echten Twitch-Nachrichten gesendet, keine laufende Nutzersitzung beendet, keine echte OBS-/Electron-Prüfung. Kein Push oder Release.
+Targeted tests verify all game types, vote changes, ties, cycles, timers, roles, the actual IRC parser, concurrent HTTP starts, stale adventure actions, private output, bundle boundaries, stable score identity, write failures, backup, restart, and chat limits with a controlled clock.

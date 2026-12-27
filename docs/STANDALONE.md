@@ -1,40 +1,23 @@
-# MusicBot Standalone fuer Windows (64 Bit)
+# MusicBot Standalone for Windows (64-bit)
 
-Die Portable-Version enthaelt Node.js, die Desktop-Oberflaeche, den integrierten
-Spotify-/YouTube-Music-Webplayer und alle Programmabhaengigkeiten. Node.js, npm,
-Electron und YouTube Music Desktop muessen nicht separat installiert werden.
-Internet und die jeweiligen Twitch-/Musikdienst-Konten bleiben erforderlich.
-Spotify-Steuerung benoetigt wie bisher Spotify Premium und die Client-ID.
-DRM-Komponenten werden vom mitgelieferten Runtime beim ersten Online-Start geladen.
-Google-Anmeldung verwendet den auf Windows vorhandenen Edge bzw. Chrome.
+The portable edition bundles Node.js, the desktop UI, the integrated Spotify/YouTube Music web player, and all application dependencies. Node.js, npm, Electron, and YouTube Music Desktop do not need to be installed separately. Internet access and your Twitch / music service accounts are still required. Spotify Connect requires Spotify Premium and a Spotify Client ID. DRM components are downloaded by the bundled runtime on first online launch. Google sign-in uses the installed Edge or Chrome browser on Windows.
 
-## Start
+## Launch
 
-1. ZIP vollstaendig in einen beschreibbaren Ordner entpacken, z.B. Dokumente/MusicBot.
-2. Eine bisher laufende Bot-Version beenden (Ports 3000 und 9863).
-3. MusicBot.exe doppelklicken. Alternativ Start-MusicBot.bat verwenden.
-4. Konten in den Einstellungen anmelden. Beim Schliessen des Fensters endet auch
-   der mitgestartete Botserver.
+1. Extract the entire ZIP archive into a writable folder (e.g., `Documents/MusicBot`).
+2. Stop any previously running instance of the bot (ports `3000` and `9863`).
+3. Double-click `MusicBot.exe` (or run `Start-MusicBot.bat`).
+4. Follow the **First-Run Setup Wizard** or sign in under **Setup**. Closing the main window also stops the bundled bot server.
 
-Den gesamten Ordner zusammen behalten. Die EXE allein reicht nicht.
-Dashboard: http://127.0.0.1:3000
-OBS-Overlay: http://127.0.0.1:3000/overlay
-OBS-Dock: http://127.0.0.1:3000/dock/player
+Keep the entire folder together—the `.exe` alone is not sufficient.
+- Dashboard: `http://127.0.0.1:3000`
+- OBS Overlay: `http://127.0.0.1:3000/overlay`
+- OBS Dock: `http://127.0.0.1:3000/dock/player`
 
-## Einstellungen und Anmeldungen
+## Settings and Credentials
 
-Das Paket enthaelt keine persoenlichen Zugangsdaten. Alle Bot-Einstellungen
-werden im Unterordner data gespeichert; Webplayer-Anmeldungen in data/browser-profile.
-Fuer die Uebernahme von Bot-Einstellungen beide Versionen beenden, den bisherigen
-data-Ordner sichern und dessen Konfigurations-/Speicherdateien nach Portable/data
-kopieren. secrets.json und .secret-key gehoeren zusammen. PID- und Logdateien
-nicht uebernehmen. Bereits verlorene Erneuerungstokens erfordern eine neue Anmeldung.
-Eine Dateiuebernahme ersetzt keine Anmeldung in einem neuen Webplayer-Profil.
+The package contains no personal credentials. Bot settings are stored in `data/`, and web player sessions in `data/browser-profile/`. To migrate settings, stop both versions, back up your existing `data/` folder, and copy its config/state files into `Portable/data/` (`secrets.json` and `.secret-key` belong together; do not copy PID or `.log` files).
 
-## Fehler und Entwicklung
+## Troubleshooting and Development
 
-Startfehler stehen in data/server-stderr.log; Desktopfehler in data/electron-crash.log.
-Der Quellcode-Snapshot neben Portable bleibt separat bearbeitbar und wird zum
-Benutzen nicht benoetigt. Entwickler bauen mit npm run build:standalone neu.
-Der Build verwendet die im Entwicklungsprojekt installierte Desktop-Laufzeit
-und benoetigt Internet zum Abruf der Node-Lizenz. Alte Pakete werden nicht ueberschrieben.
+Startup errors are logged to `data/server-stderr.log` and desktop errors to `data/electron-crash.log`. Developers can build a new portable package with `npm run build:standalone` (requires the desktop runtime installed in `desktop/` and internet access to fetch the Node.js license).

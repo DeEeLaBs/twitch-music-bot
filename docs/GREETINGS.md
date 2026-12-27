@@ -1,45 +1,31 @@
-# Persönliche Begrüßungen
+# Personal Viewer Greetings
 
-## Einrichten
+## Setup
 
-1. Im neuen Menü **Begrüßungen** einen Twitch-Login auflösen und hinzufügen. Gespeichert wird die feste Twitch-Benutzer-ID; ein späterer Namenswechsel erzeugt keine zweite Begrüßung.
-2. Pro Person Sound (MP3, WAV, OGG; maximal 12 MB) und/oder GIF (maximal 8 MB, 4096×4096 Pixel) hochladen. Beide Ausgaben sind unabhängig schaltbar. Lautstärke und Dauer (1–30 Sekunden) einstellen und speichern. Die Dauer begrenzt auch die Sound-Wiedergabe.
-3. Im Overlay-Designer das Widget **Begrüßungen** hinzufügen, positionieren und speichern. Im Begrüßungsmenü dieses Overlay als Ausgabe auswählen und speichern. Auch reine Sounds benötigen das Widget in einer aktiven OBS-Browserquelle, bleiben aber visuell transparent.
-4. Die lokale **Vorschau testen** spielt nur im Verwaltungsfenster. Sie erzeugt kein Live-Ereignis, nimmt keine Ausgabequelle in Besitz und verändert die Begrüßungsmarkierung nicht.
+1. In the **Greetings** menu, resolve and add a Twitch login. The stable Twitch user ID is stored so later username changes do not create duplicate greetings.
+2. Upload a sound (MP3, WAV, OGG; max 12 MB) and/or GIF (max 8 MB, 4096x4096 px) per person. Both outputs can be toggled independently. Configure volume and duration (1–30 seconds). Duration also caps sound playback.
+3. In the Overlay Designer, add, position, and save the **Greetings** widget, then select that overlay as the output in the Greetings menu. Audio-only greetings still require the widget in an active OBS browser source (visually transparent).
+4. **Test Preview** plays locally in the management UI only—it creates no live event, does not claim the output source, and does not consume the greeting marker.
 
-Es gibt keine Standard-Begrüßung für unkonfigurierte Personen und keinen Auslöser beim bloßen Betreten des Chats. Die erste echte Nachricht zählt auch dann, wenn sie ein Befehl ist. Bestehende Befehlsberechtigungen gelten weiter.
+There is no default greeting for unconfigured users and no trigger on chat join alone. The first real message counts even if it is a command.
 
-## Live-Sitzung und Einmaligkeit
+## Live Session and Once-Per-Stream Guarantee
 
-Die Stream-ID, Kanal-ID und Startzeit stammen aus Twitchs **Get Streams**. Der Status wird alle 15 Sekunden und vor einer geeigneten Nachricht frisch bestätigt. Ohne aktive Begrüßungsprofile werden keine zusätzlichen Twitch-Abfragen ausgeführt. Bei unbekanntem oder offline gemeldetem Status wird keine Begrüßung verbraucht. Simulierte Chatnachrichten und Overlay-Chatwiederholungen durchlaufen den Live-Auslöser nicht. Alte Nachrichten (über 15 Sekunden), fremde Kanäle und eigene Bot-Echos werden ignoriert.
+Stream ID, channel ID, and start time come from Twitch **Get Streams**. Status is refreshed every 15 seconds and verified before matching messages. Without active greeting profiles, no extra Twitch requests are made. When offline or unknown, no greeting is consumed. Simulated chat messages, overlay replays, messages older than 15 seconds, foreign channels, and bot echoes are ignored.
 
-Die bereits begrüßten Benutzer-IDs werden vor dem Einreihen atomar in `data/greetings.json` gespeichert. Neustarts, doppelte Nachrichten und Reconnects starten sie nicht erneut. Die letzten acht echten Stream-Sitzungen bleiben erhalten. Hauptdatei und Backup werden geprüft; unlesbare Daten werden nicht durch leere Einstellungen überschrieben.
+Already-greeted user IDs are atomically persisted in `data/greetings.json` before queuing, preventing duplicates across restarts or reconnects. The last eight real stream sessions are retained, with backup recovery and overwrite protection.
 
-## Ausgabe und Unterbrechungen
+## Output and Interruptions
 
-- Nur das ausgewählte Overlay mit sichtbarem Begrüßungs-Widget darf Ereignisse beziehen. Bei mehreren geöffneten Kopien besitzt eine Browserinstanz die Ausgabe. Eine kurzlebige, alle 500 ms erneuerte Berechtigung läuft nach vier Sekunden ohne Erneuerung ab.
-- Die Warteschlange umfasst höchstens 20 Begrüßungen. Einträge verfallen 60 Sekunden nach ihrer Einreihung. Überzählige und verfallene Begrüßungen werden verworfen und bleiben für diesen Stream verbraucht.
-- Bei fehlender OBS-Quelle wartet die Warteschlange bis zum Ablauf. Bei Neustart geht die offene Warteschlange verloren; die Einmaligkeitsmarkierungen bleiben erhalten.
-- Ein bereits begonnenes Ereignis wird nach einem Ausgabefehler, Neuladen oder Verbindungsabbruch nicht erneut abgespielt. Bei Übernahme durch eine andere Quelle wird das unterbrochene Ereignis verworfen. Die nächste Begrüßung kann danach folgen.
-- Ein Quellenwechsel beendet das aktuelle Ereignis und wartet vor einer neuen Zuweisung das alte Ausgabefenster ab. Live-Status unbekannt, offline oder eine neue Stream-ID verwerfen alte offene Ausgaben. Die lokale Ablaufzeit berücksichtigt die gesamte Anfrage-Laufzeit konservativ.
-- Defekte Medien bremsen die Warteschlange höchstens bis zur eingestellten Dauer; sind alle aktivierten Medien ausgefallen, wird vorzeitig fortgesetzt. Die Vorschau meldet Wiedergabefehler. Audio kann in normalen Browsern eine Benutzeraktion zur Freigabe erfordern; die OBS-Quelle muss Audio ausgeben dürfen.
+- Only the selected overlay with a visible Greetings widget may claim events. A short-lived lease (renewed every 500 ms, expiring after 4 seconds) prevents multiple browser copies from playing simultaneously.
+- The queue holds up to 20 greetings; entries expire 60 seconds after queuing.
+- Processing prefers **at-most-once** over replay: if an output fails, reloads, or disconnects mid-greeting, it is not replayed.
+- Broken media delays the queue at most up to the configured duration.
 
-Die Verarbeitung bevorzugt **höchstens einmal** gegenüber Wiederholung: Bei Unterbrechungen kann eine Begrüßung ausfallen, sie wird nicht nachträglich erneut gestartet.
+## Optional Chat Greeting
 
-## Prüfungen und Grenzen
+Each profile also supports `chatEnabled` and `chatMessage` with a separate toggle, text input, and local preview. `{user}` expands to the mentioned Twitch login and `{name}` to the display name.
 
-### Optionale Chat-Begrüßung
+Chat greetings are sent via the existing Twitch bot connection on the first accepted live message without requiring an OBS source or occupying the media queue. Text is limited to 250 characters (control characters, newlines, and leading chat commands are rejected) and formatted within 350 UTF-8 bytes.
 
-Pro Person lassen sich zusätzlich `chatEnabled` und `chatMessage` einstellen. Im Menü steht dafür „Nachricht im Chat“ mit separatem Schalter, Textfeld und lokaler Textvorschau bereit. `{user}` wird durch den erwähnten Twitch-Login ersetzt, `{name}` durch den Anzeigenamen. Vorhandene Profile erhalten deaktivierten Chattext als Standard. Text und Aktivierung werden mit den übrigen Einstellungen gespeichert.
-
-Der Text wird über die vorhandene Twitch-Bot-Verbindung bei der ersten akzeptierten Nachricht des echten Livestreams gesendet. Er benötigt keine OBS-Quelle und funktioniert unabhängig von Sound/GIF; reine Chat-Begrüßungen belegen die Medienwarteschlange nicht. Die bestehende dauerhafte Erfassung bereits begrüßter Personen schützt auch den Chat vor Wiederholungen. Erst wird diese Erfassung erfolgreich gespeichert, anschließend wird gesendet. Bei Verbindungsfehlern gibt es keine automatische Wiederholung, um doppelte Begrüßungen zu vermeiden. Bereits begrüßte Personen erhalten durch spätere Aktivierung keine nachträgliche Nachricht im selben Stream.
-
-Der Text ist auf 250 Zeichen begrenzt; Steuerzeichen, Zeilenumbrüche und führende Chat-Befehle werden abgewiesen. Nach dem Einsetzen der Platzhalter begrenzt die Formatierung die Ausgabe auf 350 UTF-8-Bytes, ohne Zeichen zu zerschneiden. Die Medienvorschau und die Textvorschau senden keine echte Chat-Nachricht.
-
-Prüfung der Erweiterung: 476 Tests, Typprüfung und Build erfolgreich. In einer getrennten Browser-Testumgebung wurden Chat-Aktivierung, Platzhalter-Vorschau, Speichern und Wiederherstellung nach Neuladen geprüft. Die Tests decken zusätzlich Chat ohne OBS, kombinierte Medien-/Chat-Ausgabe, parallele Wiederholungen, Neustarts, Offline-Zustand, fehlgeschlagene Speicherung und unsichere Texte ab. Es wurde keine echte Twitch-Chat-Nachricht zum Testen gesendet.
-
-Die Verwaltungsoberfläche trennt die Ausgabe-Einrichtung, die durchsuchbare Personenliste, Sound-/GIF-Einstellungen und die lokale Vorschau. Eine sichtbare Speicherleiste zeigt ungespeicherte Änderungen an. Bei schmalen Fenstern werden die Bereiche untereinander angeordnet; der Menübereich bleibt auch beim Scrollen frei. Die Bedienprüfung verwendet einen ausschließlich lokalen, ungespeicherten Profilentwurf. Geprüft wurden Suche, Bearbeitung, die deaktivierte Vorschau ohne Medien sowie Layouts bei 320, 768, 1024 und 1440 Pixeln ohne horizontales Überlaufen. Typprüfung, zehn Begrüßungs-Tests und Build sind erfolgreich.
-
-Tests sichern Live-/Offline-Unterscheidung, Neustarts, stabile IDs, Ablauf, Reihenfolge, exklusive Ausgabe, verspätete Antworten, kurze Netzfehler, späte Audiofehler, Upload-Signaturen und Zugriffsschutz ab. Browserprüfungen verwenden getrennte Testdaten und simulierte Twitch-Live-Daten; ein echter Twitch-Livestream und hörbare Ausgabe in OBS wurden damit nicht nachgewiesen.
-
-Referenzen: [Twitch Get Streams](https://dev.twitch.tv/docs/api/reference/#get-streams), [Twitch IRC](https://dev.twitch.tv/docs/chat/irc).
+References: [Twitch Get Streams](https://dev.twitch.tv/docs/api/reference/#get-streams), [Twitch IRC](https://dev.twitch.tv/docs/chat/irc).

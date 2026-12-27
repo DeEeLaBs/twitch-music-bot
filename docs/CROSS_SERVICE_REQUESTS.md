@@ -1,25 +1,23 @@
-# Song-Links zwischen Spotify und YouTube Music
+# Cross-Service Song Links (Spotify <-> YouTube Music)
 
-`!sr` (einschließlich seiner Aliase) und die manuelle Eingabe im Dashboard verwenden `resolveForPlaybackProvider`. Ein fremder Song-Link wird anhand seiner Metadaten beim ausgewählten Player gesucht. Die Player-Einstellung und laufende Wiedergabe werden dabei nicht geändert. Bestehende Berechtigungen, Cooldowns, Sperrlisten und Queue-Grenzen bleiben wirksam.
+`!sr` (including aliases) and manual dashboard requests use `resolveForPlaybackProvider`. A link from the other service is resolved by metadata on the currently selected playback provider without changing the active player setting or interrupting playback. Existing permissions, cooldowns, blocklists, and queue limits remain enforced.
 
-Unterstützt werden einzelne Spotify-Track-URIs und Track-Links auf `open.spotify.com` (auch internationale und Embed-Adressen) sowie YouTube-/YouTube-Music-Watch-Links, `youtu.be` und einzelne Embed-/Shorts-/Live-Adressen. Ein Watch-Link mit Playlist-Parameter bezeichnet weiterhin ausschließlich das angegebene Video. Album-/Playlist-Adressen ohne einzelnen Song und unbekannte Domains werden abgelehnt. Spotify-Kurzlinks mit Weiterleitung werden nicht automatisch verfolgt; stattdessen den vollständigen Track-Link verwenden. Netzwerkzugriffe gehen an feste Anbieter-Adressen; automatische Weiterleitungen werden verweigert.
+Supported inputs: single Spotify track URIs and `open.spotify.com` track links (including international and embed URLs), as well as YouTube / YouTube Music watch URLs, `youtu.be`, and single embed/shorts/live URLs. A watch URL with a playlist parameter still resolves only the specified video. Album/playlist URLs without a single track and unknown domains are rejected. Redirecting Spotify short links are not followed automatically; use the full track URL instead. Network requests target fixed provider hosts and refuse automatic redirects.
 
-## Zuordnung
+## Matching Rules
 
-- Titel und Interpret müssen nach Normalisierung von Schreibweise, Akzenten und Satzzeichen übereinstimmen. Nur eigenständige Video-/Audio-/Lyrics-Klammerzusätze werden ignoriert.
-- Live-, Remix-, Cover-, Instrumental- und sonstige Versionszusätze bleiben erhalten.
-- Kandidaten benötigen eine positive Laufzeit. Bei bekannter Quelllaufzeit beträgt die maximale Abweichung fünf Sekunden.
-- Mehrere passende unterschiedliche Anbieter-IDs sind mehrdeutig. Wiederholte Ergebnisse derselben ID werden zusammengefasst. Auch verschiedene Albumveröffentlichungen derselben Aufnahme können deshalb zur Ablehnung führen.
-- Fehlende oder generische Quellinterpreten führen nicht zu einer automatischen Übernahme. Bei Ablehnung wird nichts eingereiht; die Oberfläche beziehungsweise der Chat nennt den Grund.
+- Title and artist must match after normalizing case, accents, and punctuation. Only standalone parenthetical video/audio/lyrics tags are ignored.
+- Live, remix, cover, instrumental, and other version qualifiers are preserved.
+- Candidates must have a positive duration. When the source duration is known, the maximum allowed difference is five seconds.
+- Multiple distinct matching provider IDs are treated as ambiguous and rejected (repeated results for the same ID are deduplicated).
+- Missing or generic source artists are not auto-matched. Rejected requests are not queued and report the reason in UI or chat.
 
-Die Spotify-Suche prüft bis zu zehn Suchergebnisse. Die bestehende YouTube-Music-Suche prüft bis zu zwölf Kandidaten und verwendet bei fehlendem Treffer die bestehende YouTube-Suche mit denselben strengen Kriterien. Bei mehrdeutigen Ergebnissen erfolgt keine schwächere Ersatzsuche.
+Spotify search checks up to 10 results. YouTube Music search checks up to 12 candidates and falls back to YouTube search with the same strict criteria if needed. Ambiguous results never fall back to a weaker match.
 
-## Daten und Grenzen
+## Data and Limits
 
-Wiedergabe-ID und Adresse gehören zum gewählten Zieldienst. Ursprüngliche Anfrage, Quellnamen sowie bekannte Spotify-/YouTube-IDs bleiben als zusätzliche Informationen erhalten und werden mit der Queue gespeichert. Bei YouTube-Wiedergabe liegt eine bekannte Spotify-ID in `sourceSpotifyUri`; `!playlist` nutzt sie direkt. Bestehende Einträge benötigen keine Migration.
+Playback ID and URL belong to the target provider. The original request, source metadata, and known Spotify/YouTube IDs are preserved in the queue item. When playing on YouTube, a known Spotify ID is stored in `sourceSpotifyUri` so `!playlist` can use it directly.
 
-Spotify benötigt die bestehende funktionsfähige Anmeldung; zur Spotify-Wiedergabe gilt weiterhin die vorhandene Premium-Prüfung. Spotify-Anfragelimits werden wie bisher behandelt. YouTube-Suchlimits verhindern unmittelbare erneute Suchanfragen während der mitgeteilten Wartezeit.
+Spotify requires an active connection (and Spotify Premium for playback). YouTube/Spotify rate limits are respected. YouTube resolution uses the existing public metadata resolver rather than an official YouTube Data API key.
 
-Die YouTube-Anbindung verwendet weiterhin den vorhandenen öffentlichen Seiten-/Metadaten-Resolver. Sie ist keine neu eingerichtete offizielle YouTube-Data-API-Anbindung. Änderungen an diesen Seiten, Zugriffsbeschränkungen oder fehlende Metadaten können eine Zuordnung verhindern. Die öffentliche Spotify-Metadatenauflösung für YouTube-Wiedergabe bleibt ebenfalls von der Verfügbarkeit der Embed-Seiten abhängig. Es werden keine Medien heruntergeladen und keine Zugangsbeschränkungen umgangen.
-
-Offizielle Referenzen: [Spotify-Suche](https://developer.spotify.com/documentation/web-api/reference/search), [Spotify-Track-Metadaten](https://developer.spotify.com/documentation/web-api/reference/get-track), [YouTube Data API: Videos](https://developers.google.com/youtube/data/reference/rest/v3/videos/list). Die letzte Referenz beschreibt die offizielle API, nicht die bestehende öffentliche Seitenanbindung dieses Bots.
+Official references: [Spotify Search](https://developer.spotify.com/documentation/web-api/reference/search), [Spotify Track Metadata](https://developer.spotify.com/documentation/web-api/reference/get-track), [YouTube Data API: Videos](https://developer.google.com/youtube/data/reference/rest/v3/videos/list).

@@ -1,15 +1,13 @@
-# Spotify-Übertragung der Stream-Playlist
+# Spotify Stream Playlist Sync
 
-`!playlist` speichert den aktuellen Song zunächst dauerhaft in der lokalen Liste und versucht danach die Übertragung an die ausdrücklich konfigurierte **Stream-Playlist** auf Spotify. Die Fallback-Playlist für die Wiedergabe wird dafür nicht verwendet.
+`!playlist` first saves the current song persistently to the local list and then attempts to add it to the explicitly configured **Stream Playlist** on Spotify. The playback fallback playlist is not used for this.
 
-Die Stream-Playlist-Tabelle zeigt den Übertragungsstatus und bietet **Erneut versuchen** für neue offene oder fehlgeschlagene Einträge. Historische Einträge werden nicht automatisch nachgetragen. Lokales Entfernen löscht nichts auf Spotify.
+The Stream Playlist table displays transfer status and provides **Retry** for pending or failed entries. Historical entries are not retroactively synced. Removing a track locally does not delete it from Spotify.
 
-Für die Playlist muss das verbundene Spotify-Konto Besitzer oder Mitbearbeiter sein. Nach diesem Update kann eine erneute Spotify-Anmeldung erforderlich sein: Zusätzlich zu den vorhandenen Schreibrechten werden Leserechte angefordert, damit auch private Playlists auf Duplikate geprüft werden können. Die Implementierung verwendet die aktuellen `/playlists/{id}/items`-Endpunkte.
+The connected Spotify account must be the owner or a collaborator of the target playlist. Read permissions are requested alongside write permissions so private playlists can also be checked for duplicates via the `/playlists/{id}/items` endpoints.
 
-Bekannte Spotify-Track-URIs werden direkt verwendet. Bei YouTube-Music-Songs wird anhand von Titel und Interpret gesucht. Automatische Übernahme erfolgt nur bei genau einer unterschiedlichen passenden Track-URI mit übereinstimmenden normalisierten Namen und, soweit bekannt, einer maximal fünf Sekunden abweichenden Laufzeit. Nur Formatierung und ausdrücklich geklammerte Video-/Audio-/Lyrics-Zusätze werden ignoriert. Live-, Remix- und andere Versionszusätze bleiben relevant. Mehrdeutige Treffer bleiben offen; kein Treffer wird gesondert angezeigt.
+Known Spotify track URIs are used directly. YouTube Music tracks are matched by title and artist using strict normalized comparison and a maximum 5-second duration difference (ignoring only standalone parenthetical video/audio/lyrics tags while preserving live/remix/cover/instrumental qualifiers). Ambiguous matches stay pending.
 
-Vor jedem Schreibversuch werden alle Seiten der Ziel-Playlist gelesen. Bot-Anfragen werden nacheinander verarbeitet. Nach einem möglicherweise ausgeführten, aber nicht bestätigten Schreibversuch gilt eine mindestens 30 Sekunden lange Wartezeit. Danach prüft ein erneuter Versuch den Zielzustand erneut. Spotify-Wartezeiten bei Anfragelimits werden gespeichert und eingehalten. Übertragungsziel und zugeordnete URI bleiben für Wiederholungen erhalten; ein späterer Konfigurationswechsel leitet ausstehende Songs nicht unbemerkt an eine andere Playlist um. Falls sich das eingestellte Ziel geändert hat, kann ein offener Eintrag ausdrücklich über **In eingestellte Playlist übertragen** nach Bestätigung auf dieses Ziel umgestellt werden.
+Before writing, all pages of the target playlist are read sequentially. After an uncertain write, a 30-second cooldown applies before re-checking the playlist state; Spotify rate limits are persisted and respected.
 
-Spotify bietet für diesen Vorgang keinen von dieser Integration verwendeten Idempotenzschlüssel. Änderungen durch andere Programme oder Benutzer zwischen Prüfung und Hinzufügen können daher nicht atomar ausgeschlossen werden.
-
-Offizielle Referenzen: [Playlist-Einträge lesen](https://developer.spotify.com/documentation/web-api/reference/get-playlists-items), [Playlist-Einträge hinzufügen](https://developer.spotify.com/documentation/web-api/reference/add-items-to-playlist), [Suche](https://developer.spotify.com/documentation/web-api/reference/search).
+Official references: [Get Playlist Items](https://developer.spotify.com/documentation/web-api/reference/get-playlists-items), [Add Items to Playlist](https://developer.spotify.com/documentation/web-api/reference/add-items-to-playlist), [Search](https://developer.spotify.com/documentation/web-api/reference/search).

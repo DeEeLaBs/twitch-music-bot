@@ -27,6 +27,9 @@ jobs:
         run: |
           npm ci
           npm --prefix desktop install
+          if (-not (Test-Path "desktop/node_modules/electron/dist/electron.exe")) {
+            node desktop/node_modules/electron/install.js
+          }
           npm --prefix streamdeck-plugin ci
 
       - name: Typecheck and run test suite

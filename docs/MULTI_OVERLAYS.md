@@ -1,13 +1,11 @@
-# Mehrere Overlays
+# Multiple Overlays
 
-Im Overlay-Designer lassen sich benannte Overlays erstellen, auswählen, umbenennen, duplizieren und löschen. Jedes Design besitzt eine eigene feste ID und eine eigene OBS-Browserquellen-Adresse. Mehrere Quellen können gleichzeitig unterschiedliche Designs anzeigen.
+In the Overlay Designer, you can create, select, rename, duplicate, and delete named overlays. Each design has its own stable ID and dedicated OBS Browser Source URL, allowing multiple OBS sources to display different designs simultaneously.
 
-Änderungen werden automatisch nach einer kurzen Bündelung von etwa 150 Millisekunden gespeichert und über eine geschützte Live-Verbindung direkt an die passende OBS-Quelle übertragen. Zusätzlich prüft OBS den gespeicherten Stand jede Sekunde. Der Status zeigt laufende und fehlgeschlagene Speicherungen; bei Fehlern bleibt der Entwurf erhalten und lässt sich erneut speichern. Vor einem Wechsel des Overlays, Duplizieren oder Verlassen des Designers wird die Speicherung abgeschlossen. Bei einem Fehler bleibt der Designer geöffnet. Beim Schließen des Browsers warnt er vor noch ungespeicherten Änderungen. Die Kopie lässt sich unabhängig bearbeiten.
+Changes autosave after ~150 ms of debouncing and are pushed live to the matching OBS source over a protected connection (with a 1-second fallback poll). The status indicator shows saving and error states; drafts are preserved on error. Pending saves complete before switching overlays, duplicating, or leaving the designer.
 
-Die Verwaltung steht in einer eigenen Leiste oberhalb des Designers. Auswählbare Karten zeigen Namen, Auflösung und Ebenenanzahl. Die zuletzt gewählte Karte wird beim nächsten Öffnen wieder ausgewählt. **OBS-URL kopieren** kopiert die Adresse des ausgewählten Overlays. Umbenennen verändert die ID und die OBS-Adresse nicht. Löschen muss bestätigt werden; die gelöschte Adresse zeigt anschließend einen Fehlerzustand.
+Management controls live in a bar above the designer showing each overlay's name, resolution, and layer count. **Copy OBS URL** copies the selected overlay's URL. Renaming preserves the ID and OBS URL. Deleting requires confirmation and puts that URL into an error state.
 
-Beim ersten Zugriff wird das bisherige Design vollständig als **Mein Overlay** in `data/overlays.json` übernommen. `data/overlay-config.json` bleibt erhalten. Weitere Starts wiederholen die Übernahme nicht. Alte OBS-Adressen ohne Overlay-ID zeigen weiterhin das übernommene Design, solange es nicht gelöscht wurde. Ist die Hauptdatei beschädigt, wird ein gültiges Backup verwendet; ohne lesbare Quelle wird keine leere Sammlung über vorhandene Daten geschrieben.
+On first access, the legacy design is migrated as **My Overlay** into `data/overlays.json` while `data/overlay-config.json` is preserved. Legacy OBS URLs without an overlay ID continue showing the migrated design unless deleted. Backup recovery prevents empty defaults from overwriting damaged files.
 
-Der eigenständige Alert-Designer bleibt mit seiner bisherigen Bibliothek verfügbar. Über **Aus Alert-Designer importieren** können seine Clips ausdrücklich in ein Overlay übernommen und dort gespeichert werden. Die bloße Auswahl eines Alert-Widgets überschreibt keine bereits gespeicherten Clips.
-
-Schreibzugriffe verwenden weiterhin die lokale Sitzung; OBS-Abfragen benötigen den bestehenden Overlay-Token. Ungültige oder gelöschte IDs werden nicht auf andere Designs umgeleitet.
+The standalone Alert Designer remains available with its own library; **Import from Alert Designer** explicitly copies clips into an overlay. Write access requires the local session; OBS reads require the overlay token.

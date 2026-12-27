@@ -71,8 +71,6 @@ YouTube Music can run in the embedded player. If you use the separate YTMDesktop
 
 ## Guides
 
-Some guides are written in German.
-
 - [Multiple OBS overlays](docs/MULTI_OVERLAYS.md) and [personal greetings](docs/GREETINGS.md)
 - [Cross-service song requests](docs/CROSS_SERVICE_REQUESTS.md) and [Spotify playlist sync](docs/SPOTIFY_STREAM_PLAYLIST.md)
 - [Chat games](docs/CHAT-GAMES.md), [prize wheel](docs/WHEEL.md), and [countdowns and subathons](docs/COUNTDOWN.md)

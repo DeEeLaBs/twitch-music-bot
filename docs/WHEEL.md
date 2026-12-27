@@ -1,19 +1,15 @@
-# Glücksrad
+# Prize Wheel
 
-Im Menü **Glücksrad** zwei bis dreißig Felder mit Text (maximal 80 Zeichen) und Farbe anlegen. Die Pfeile ändern die Reihenfolge. **Felder speichern** übernimmt die Konfiguration dauerhaft; Entwürfe werden beim Verlassen geschützt.
+In the **Spin the Wheel** menu, configure 2 to 30 segments with text (up to 80 characters) and color. Arrow buttons reorder segments. **Save Segments** persists the configuration; unsaved drafts are protected when leaving.
 
-Im Overlay-Designer unter **Alerts → Glücksrad** das Widget hinzufügen und wie andere Widgets positionieren und skalieren. Mehrere Overlays dürfen das Widget enthalten. Alle Quellen zeigen ein gemeinsames Rad; die Auswahl im Designer hat keinen Einfluss auf die Ausgabe. Die Vorschau zeigt gespeicherte Felder ohne Auslosung.
+In the Overlay Designer under **Alerts -> Prize Wheel**, add, position, and scale the widget. Multiple overlays may include the widget; all sources share one synchronized wheel. The designer preview shows saved segments without spinning.
 
-**Einblenden** zeigt das Rad ohne Drehung. **Drehen** startet die sechs Sekunden lange Drehung. Danach bleibt das Ergebnis fünf Sekunden sichtbar und das Widget verschwindet. **Ausblenden** ist im Bereitschafts- und Ergebniszustand möglich. Während einer Drehung sind Änderungen und Ausblenden gesperrt. Das letzte Ergebnis bleibt im Dashboard bis zur nächsten Ziehung oder zum Neustart sichtbar.
+**Show** displays the wheel without spinning. **Spin** starts the 6-second spin animation, keeps the result visible for 5 seconds, and hides the widget. **Hide** works in idle and result states (locked while spinning).
 
-Die Auswahl erfolgt gleichverteilt mit `node:crypto.randomInt` auf dem Server. Eine Vorgangs-ID macht wiederholte Dreh-Anfragen desselben Vorgangs idempotent. Neue Vorgänge erhalten neue IDs; veraltete Anfragen werden abgelehnt. Konfiguration und Laufzeit sind getrennt: `data/wheel.json` wird atomar mit Backup gespeichert. Ein Neustart startet ausgeblendet und übernimmt die Felder. Beschädigte Originaldateien werden aus dem Backup wiederhergestellt oder gegen Überschreiben gesperrt.
+Selection is uniform on the server via `node:crypto.randomInt`. An operation ID makes repeated spin requests idempotent. Configuration and runtime state are separated (`data/wheel.json`, written atomically with backup). Restarts start hidden while preserving segments.
 
-OBS-Widgets lesen den zentralen Zustand token-geschützt alle 300 ms. Zeitstempel erlauben das Fortsetzen einer laufenden Animation beim Wiederverbinden. Bei Ausgabefehlern wird das Widget sicher ausgeblendet. Netzwerklatenz und pausierte Browserquellen können den sichtbaren Start verzögern; Gewinner und Endwinkel bleiben gleich. Reduzierte Animationen werden berücksichtigt. Feldtexte werden als React-Text ausgegeben.
+OBS widgets poll the shared state (token-protected) every 300 ms and resume running spin animations via timestamps. Reduced-motion preferences are respected. Segment text is rendered as React text.
 
-Keine Chat-Auslöser, Sounds, Gewichtung oder Folgeaktionen. Keine zusätzlichen Berechtigungen, Abhängigkeiten oder Player-Eingriffe.
+## Verification
 
-## Prüfung
-
-`tests/wheel.test.ts` prüft Validierung, kontrollierte Gewinner, Zeigergeometrie, Wiederholungen, Speicherung, Backup, Speicherfehler, Phasen, Wiederverbindungen und Szenenspeicherung. `tests/wheel-api.test.ts` prüft Sitzungsschutz, Overlay-Zugriff und parallele Dreh-Anfragen über HTTP.
-
-Browserprüfung in einer isolierten Instanz: Felder speichern, Einblenden, Drehen, zwei verschiedene Overlay-Adressen mit identischer Vorgangs-ID, identischem Ergebnis und Endwinkel, anschließendes Ausblenden. Dashboard bei 390 Pixel Breite ohne horizontalen Überlauf. Keine echten OBS- oder Electron-Interaktionen durchgeführt; laufende Nutzersitzung unverändert.
+`tests/wheel.test.ts` covers validation, controlled winners, pointer geometry, retries, persistence, backups, storage errors, phases, reconnects, and scene persistence. `tests/wheel-api.test.ts` verifies session protection, overlay access, and concurrent HTTP spin requests.

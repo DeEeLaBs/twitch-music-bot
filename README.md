@@ -44,13 +44,13 @@ Start a quiz between matches. Viewers answer in chat while OBS shows the questio
 
 ## Quick start
 
-### Portable Windows download
+### Portable Windows download (Zero dependencies)
 
-The [v1.10.0 Windows release](https://github.com/DeEeLaBs/twitch-music-bot/releases/tag/v1.10.0) includes multiple OBS overlays, personal greetings, Spotify playlist sync, and cross-service song links. Chat games, the prize wheel, NectarLink, and Stream Deck game controls are part of the newer source code.
+For end users, the [GitHub Releases](https://github.com/DeEeLaBs/twitch-music-bot/releases) page provides the standalone portable Windows build — **no Node.js, npm, or manual dependency installation required**.
 
-1. Download `MusicBot-1.10.0-Windows-x64-Portable.zip` from the release page and extract the entire archive.
-2. Launch `Portable/MusicBot.exe`. Node.js and Electron are included. You need internet access and accounts for the services you connect.
-3. Open **Setup** and connect Twitch and your music service. Spotify Connect requires Spotify Premium and a Spotify client ID.
+1. Download the latest `MusicBot-<version>-Windows-x64-Portable.zip` from [Releases](https://github.com/DeEeLaBs/twitch-music-bot/releases) (or the [v1.10.0 release](https://github.com/DeEeLaBs/twitch-music-bot/releases/tag/v1.10.0)) and extract the entire archive.
+2. Launch `MusicBot.exe` (inside the extracted folder). Node.js, Electron, all bundled packages, and the Stream Deck plugin are already included.
+3. Follow the **First-Run Setup Wizard** (or open **Setup**) to connect Twitch and your music service. Spotify Connect requires Spotify Premium and a Spotify client ID.
 4. In the **Overlay Designer**, copy the URL for the overlay you want and add it to OBS as a **Browser Source**.
 
 See the [Windows setup guide](docs/STANDALONE.md) for installation and data migration.

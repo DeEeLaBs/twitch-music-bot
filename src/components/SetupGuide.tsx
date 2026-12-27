@@ -16,9 +16,10 @@ interface SetupGuideProps {
   config: BotConfig;
   pairingState?: YtmPairingState;
   onSaveConfig: (updated: Partial<BotConfig>) => Promise<void>;
+  onOpenSetupWizard?: () => void;
 }
 
-export const SetupGuide: React.FC<SetupGuideProps> = ({ config, pairingState, onSaveConfig }) => {
+export const SetupGuide: React.FC<SetupGuideProps> = ({ config, pairingState, onSaveConfig, onOpenSetupWizard }) => {
   const [formData, setFormData] = useState({
     channelPointsRewardId: config.channelPointsRewardId || '',
     twitchChannel: config.twitchChannel,
@@ -547,6 +548,16 @@ export const SetupGuide: React.FC<SetupGuideProps> = ({ config, pairingState, on
             </div>
           </div>
           <div className="flex items-center gap-2.5 flex-wrap">
+            {onOpenSetupWizard && (
+              <button
+                type="button"
+                onClick={onOpenSetupWizard}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-purple-600/20 hover:bg-purple-600/30 text-purple-200 border border-purple-500/40 transition-colors"
+              >
+                <Sparkles className="w-3.5 h-3.5 text-purple-400" />
+                {formData.language === 'de' ? 'Setup-Wizard erneut starten' : 'Re-run Setup Wizard'}
+              </button>
+            )}
             {/* Sprache direkt oben */}
             <div className="flex items-center gap-2 bg-neutral-950 border border-neutral-700/80 rounded-xl px-3 py-1.5 shadow-sm">
               <Globe className="w-4 h-4 text-purple-400" />

@@ -511,15 +511,20 @@ export default function App() {
     });
   }, [api]);
 
-  const [setupWizardDismissed, setSetupWizardDismissed] = useState(false);
-  const showFirstRunSetup = !loading && !setupWizardDismissed && shouldShowFirstRunSetup(state?.config, isObsRoute);
+  const [setupWizardOpen, setSetupWizardOpen] = useState(false);
+  const setupWizardCheckedRef = useRef(false);
+  useEffect(() => {
+    if (setupWizardCheckedRef.current || loading || !state?.config) return;
+    setupWizardCheckedRef.current = true;
+    if (shouldShowFirstRunSetup(state.config, isObsRoute)) setSetupWizardOpen(true);
+  }, [loading, state?.config, isObsRoute]);
 
   const handleCompleteFirstRunSetup = useCallback(async (openSettings = false) => {
-    setSetupWizardDismissed(true);
+    setSetupWizardOpen(false);
     try {
       await handleSaveConfig({ setupCompleted: true });
     } catch {
-      // Keep dismissed in current session even if offline
+      // Keep closed in current session even if offline
     }
     if (openSettings) setActiveTab('settings');
   }, [handleSaveConfig]);
@@ -1087,6 +1092,7 @@ export default function App() {
               config={state?.config}
               pairingState={state?.pairing}
               onSaveConfig={handleSaveConfig}
+              onOpenSetupWizard={() => setSetupWizardOpen(true)}
             /></Suspense></div>
           </div>
           </>
@@ -1107,7 +1113,7 @@ export default function App() {
           <div className="text-neutral-500 font-mono">v{__APP_VERSION__} • Electron Edition</div>
         </footer>
       )}
-      {showFirstRunSetup && state?.config && (
+      {setupWizardOpen && state?.config && (
         <Suspense fallback={null}>
           <FirstRunSetupModal
             config={state.config}

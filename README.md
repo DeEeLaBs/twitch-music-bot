@@ -39,7 +39,7 @@ Start a quiz between matches. Viewers answer in chat while OBS shows the questio
 ### Stream controls
 
 - Run stream-start and subathon countdowns with dedicated OBS URLs. Configure time bonuses for Twitch events and donations from StreamElements, Streamlabs, or TipeeeStream.
-- Use the local dashboard or Windows desktop app for setup, diagnostics, and chat commands.
+- Use the guided **First-Run Setup Wizard** on initial launch to link Twitch, Spotify, or YouTube Music, and manage diagnostics and chat commands in the local dashboard or Windows desktop app.
 - Put playback, queue, countdown, and chat game controls on your Stream Deck with the **DeEe Bot** plugin in the current source.
 
 ## Quick start

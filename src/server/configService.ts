@@ -49,7 +49,8 @@ function defaultConfig(): BotConfig { return {
   companionConnected: false,
   twitchConnected: false,
   simulationMode: false,
-  language: 'en'
+  language: 'en',
+  setupCompleted: false
 }; }
 
 interface PersistedConfig extends Partial<BotConfig> { configVersion?: number }
@@ -128,6 +129,7 @@ export class ConfigService {
     out.twitchClientId = typeof out.twitchClientId === 'string' ? out.twitchClientId.trim() : '';
     if (!out.twitchClientId) out.twitchClientId = builtInTwitchClientId();
     if (out.language !== 'de' && out.language !== 'en') out.language='en';
+    out.setupCompleted = out.setupCompleted === true;
     if (!['debug','info','warn','error'].includes(out.logLevel || 'info')) out.logLevel='info';
     if (Array.isArray(out.tabOrder)) {
       out.tabOrder = out.tabOrder.filter(v => typeof v === 'string').slice(0, 30);

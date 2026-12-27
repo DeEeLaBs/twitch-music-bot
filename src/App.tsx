@@ -24,7 +24,9 @@ import { SpotifyBrowserPlayer } from './components/SpotifyBrowserPlayer.tsx';
 const CommandRulesStudio = lazy(() => import('./components/CommandRulesStudio.tsx').then(m => ({ default: m.CommandRulesStudio })));
 const OverlayEditor = lazy(() => import('./components/OverlayEditor.tsx').then(m => ({ default: m.OverlayEditor })));
 const AlertCreatorStudio = lazy(() => import('./components/alert-creator/AlertCreatorStudio.tsx').then(m => ({ default: m.AlertCreatorStudio })));
+import { shouldShowFirstRunSetup } from './setupWizard.ts';
 const SetupGuide = lazy(() => import('./components/SetupGuide.tsx').then(m=>({default:m.SetupGuide})));
+const FirstRunSetupModal = lazy(() => import('./components/FirstRunSetupModal.tsx').then(m => ({ default: m.FirstRunSetupModal })));
 const DiagnosticsPanel = lazy(() => import('./components/DiagnosticsPanel.tsx').then(m=>({default:m.DiagnosticsPanel})));
 const ObsDockStudio = lazy(() => import('./components/ObsDockStudio.tsx').then(m => ({ default: m.ObsDockStudio || m.default })));
 const AlertObsPage = lazy(() => import('./components/AlertObsPage.tsx').then(m => ({ default: m.AlertObsPage })));
@@ -355,7 +357,7 @@ export default function App() {
     }
   }, [activeTab, routePath]);
 
-  const { state, loading, connectionLost, initialError } = useBotState();
+  const { state, loading, connectionLost, initialError } = useBotState(!isAlertObsRoute && !isCountdownRoute);
   const [error, setError] = useState<string | null>(null);
   const streamerAvatar = useStreamerAvatar(state?.config?.twitchChannel, !isObsRoute);
   const [avatarLoadFailed, setAvatarLoadFailed] = useState(false);
@@ -508,6 +510,19 @@ export default function App() {
       body: JSON.stringify(updated)
     });
   }, [api]);
+
+  const [setupWizardDismissed, setSetupWizardDismissed] = useState(false);
+  const showFirstRunSetup = !loading && !setupWizardDismissed && shouldShowFirstRunSetup(state?.config, isObsRoute);
+
+  const handleCompleteFirstRunSetup = useCallback(async (openSettings = false) => {
+    setSetupWizardDismissed(true);
+    try {
+      await handleSaveConfig({ setupCompleted: true });
+    } catch {
+      // Keep dismissed in current session even if offline
+    }
+    if (openSettings) setActiveTab('settings');
+  }, [handleSaveConfig]);
 
   const reloadYtmRef = useRef<(() => void) | null>(null);
   const reloadSpotifyRef = useRef<(() => void) | null>(null);
@@ -1091,6 +1106,16 @@ export default function App() {
           </div>
           <div className="text-neutral-500 font-mono">v{__APP_VERSION__} • Electron Edition</div>
         </footer>
+      )}
+      {showFirstRunSetup && state?.config && (
+        <Suspense fallback={null}>
+          <FirstRunSetupModal
+            config={state.config}
+            onSaveConfig={handleSaveConfig}
+            onComplete={handleCompleteFirstRunSetup}
+            onDismiss={() => handleCompleteFirstRunSetup(false)}
+          />
+        </Suspense>
       )}
           </div>
     </div>

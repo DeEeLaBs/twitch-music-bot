@@ -103,6 +103,7 @@ export interface BotConfig {
   twitchConnected: boolean;
   simulationMode: boolean;
   language?: 'de' | 'en';
+  setupCompleted?: boolean;
   playerPlugins?: PlayerPluginInfo[];
 }
 
